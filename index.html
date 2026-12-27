@@ -568,6 +568,68 @@
       .green-reader-main { font-size:18px; }
       .green-reader-kicker,.green-reader-note { font-size:8px; }
     }
+
+    /* Trackball-era arcade golf presentation */
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(17, 27, 24, .96), rgba(5, 12, 10, .96));
+      border: 2px solid rgba(244, 193, 72, .72);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, .8), 0 10px 24px rgba(0, 0, 0, .42),
+        inset 0 1px 0 rgba(255, 255, 255, .12);
+      border-radius: 6px;
+      backdrop-filter: blur(8px);
+    }
+    .gold-border {
+      border-color: #e5b94f;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, .8), 0 0 16px rgba(229, 185, 79, .16),
+        inset 0 1px 0 rgba(255, 255, 255, .12);
+    }
+    .stat-label,.subtitle,#club-stats,#swing-readout { color: #f2cb67 !important; }
+    .stat-value.gold,#club-name { color: #ffe17c; }
+    .stat-pill { border-radius: 4px; }
+    .lie-badge { border-radius: 3px; }
+    .arcade-btn {
+      color: #fff8dc;
+      background: linear-gradient(180deg, #344b35, #17261d);
+      border: 2px solid #c9a84f;
+      border-radius: 4px;
+      box-shadow: 0 3px 0 #080e0a;
+      text-shadow: 0 1px 2px #000;
+    }
+    .arcade-btn:hover { background: linear-gradient(180deg, #496543, #233c2b); border-color: #ffe17c; }
+    .club-step-btn {
+      border-radius: 4px;
+      border-color: #e5b94f;
+      background: linear-gradient(180deg, #465b36, #1b2b1c);
+    }
+    #minimap-container { border-color: rgba(244,193,72,.85); }
+    #swing-panel { border-color: rgba(244,193,72,.85); }
+    #swing-canvas { border-color: rgba(244,193,72,.55); border-radius: 3px; }
+    #callout-main { color: #ffe17c; text-shadow: 0 3px 0 #59421d, 0 8px 28px rgba(0,0,0,.8); }
+    #callout-sub { background: rgba(11,20,13,.94); border-color: #e5b94f; border-radius: 4px; }
+    .primary-cta {
+      border-radius: 4px;
+      background: linear-gradient(180deg, #a5c954, #557d27);
+      border-color: #e5ef9c;
+      box-shadow: 0 4px 0 #29431c, 0 8px 18px rgba(0,0,0,.45);
+    }
+    @media (pointer:coarse),(max-width:800px),(max-height:500px) {
+      #aim-left,#aim-right {
+        display:flex;
+        position:fixed;
+        top:58%;
+        z-index:9;
+        width:48px;
+        height:52px;
+        align-items:center;
+        justify-content:center;
+        padding:0;
+        font-size:20px;
+        touch-action:none;
+        opacity:.88;
+      }
+      #aim-left { left:calc(6px + env(safe-area-inset-left)); }
+      #aim-right { right:calc(6px + env(safe-area-inset-right)); }
+    }
 \n  </style>
 </head>
 <body>
@@ -657,7 +719,7 @@
 
   <!-- Bottom Right Swing Meter -->
   <div class="glass-panel" id="swing-panel">
-    <div class="stat-label" style="margin-bottom:6px;">SWING TRACKER</div>
+    <div class="stat-label" style="margin-bottom:6px;">POWER · TEMPO · ACCURACY</div>
     <canvas id="swing-canvas" width="182" height="210"></canvas>
     <div id="swing-readout" class="arcade-font">READY</div>
     <div id="swing-instruction">Hold LMB &amp; Pull Down</div>
@@ -1191,7 +1253,7 @@
      */
     const canvas = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1457,12 +1519,25 @@
     let waterMeshRef = null;
 
     function buildCourseVisuals(holeIdx) {
+      const geometries = new Set();
+      const materials = new Set();
+      const ownedTextures = new Set();
+      courseGroup.traverse(obj => {
+        if (obj.geometry && obj.geometry !== bladeGeo) geometries.add(obj.geometry);
+        if (obj.material) {
+          const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+          list.forEach(material => {
+            if (material !== leafMat && material !== leafDepth) materials.add(material);
+          });
+        }
+        if (obj.userData.ownedTextures) obj.userData.ownedTextures.forEach(texture => ownedTextures.add(texture));
+      });
       while (courseGroup.children.length > 0) {
-        const obj = courseGroup.children[0];
-        courseGroup.remove(obj);
-        if (obj.isMesh) obj.geometry !== bladeGeo && obj.geometry.dispose();
-        if (obj.userData.ground) obj.material.map.dispose();
+        courseGroup.remove(courseGroup.children[0]);
       }
+      geometries.forEach(geometry => geometry.dispose());
+      materials.forEach(material => material.dispose());
+      ownedTextures.forEach(texture => texture.dispose());
       activeTrees = [];
       const hole = COURSES[holeIdx];
 
@@ -1480,11 +1555,12 @@
       }
       geo.computeVertexNormals();
 
+      const groundTexture = paintCourse(holeIdx);
       const terrainMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-        map: paintCourse(holeIdx), bumpMap: turfBumpTex, bumpScale: 0.12, roughness: 0.95, metalness: 0
+        map: groundTexture, bumpMap: turfBumpTex, bumpScale: 0.12, roughness: 0.95, metalness: 0
       }));
       terrainMesh.receiveShadow = true;
-      terrainMesh.userData.ground = true;
+      terrainMesh.userData.ownedTextures = [groundTexture];
       courseGroup.add(terrainMesh);
 
       // 2. Physically-inspired Water Surface with specular reflections
@@ -1652,7 +1728,8 @@
 
       // Grass blades through the rough
       const blades = [];
-      for (let i = 0; i < 90000 && blades.length < (MOBILE ? 8000 : 26000); i++) {
+      const bladeLimit = MOBILE ? 4500 : 12000;
+      for (let i = 0; i < 40000 && blades.length < bladeLimit; i++) {
         const a = hole.spine[i % (hole.spine.length - 1)], b = hole.spine[i % (hole.spine.length - 1) + 1];
         const u = Math.random();
         const x = a.x + (b.x - a.x) * u + (Math.random() - 0.5) * 100;
@@ -2346,6 +2423,7 @@
     const sCtx = swingCanvas.getContext('2d');
     const swingReadout = document.getElementById('swing-readout');
     const swingInstruction = document.getElementById('swing-instruction');
+    let swingMeterKey = '';
 
     const swingTracker = {
       active: false,
@@ -2365,6 +2443,7 @@
     function resetSwingMeterUI() {
       swingTracker.active = false;
       swingTracker.lastResult = null;
+      swingMeterKey = '';
       swingReadout.textContent = 'READY';
       swingReadout.style.color = '#38bdf8';
       swingInstruction.textContent = swingHint();
@@ -3154,6 +3233,17 @@
      * Swing Meter Canvas Renderer
      */
     function renderSwingMeter() {
+      const activeData = swingTracker.active ? swingTracker : swingTracker.lastResult;
+      const lastSample = activeData && activeData.samples[activeData.samples.length - 1];
+      const renderKey = [
+        swingTracker.active ? 'active' : 'idle',
+        activeData ? activeData.samples.length : 0,
+        lastSample ? lastSample.x.toFixed(1) : '',
+        lastSample ? lastSample.y.toFixed(1) : ''
+      ].join(':');
+      if (renderKey === swingMeterKey) return;
+      swingMeterKey = renderKey;
+
       const w = swingCanvas.width;
       const h = swingCanvas.height;
       sCtx.clearRect(0, 0, w, h);
@@ -3215,7 +3305,6 @@
       });
 
       // Draw active or last completed stroke trail
-      const activeData = swingTracker.active ? swingTracker : swingTracker.lastResult;
       if (activeData && activeData.samples.length > 0) {
         const scaleY = 148 / CONFIG.SWING.BACKSWING_100_PX;
         sCtx.lineWidth = 3.5;
@@ -3246,12 +3335,24 @@
      */
     const miniCanvas = document.getElementById('minimap-canvas');
     const mCtx = miniCanvas.getContext('2d');
+    const miniBaseCanvas = document.createElement('canvas');
+    miniBaseCanvas.width = miniCanvas.width;
+    miniBaseCanvas.height = miniCanvas.height;
+    const miniBaseCtx = miniBaseCanvas.getContext('2d');
+    let minimapKey = '';
+    let minimapBaseKey = '';
 
     function renderMinimap() {
+      const key = [
+        state.holeIndex, state.clubIndex, state.aimYaw.toFixed(3),
+        state.ballPos.x.toFixed(2), state.ballPos.z.toFixed(2)
+      ].join(':');
+      if (key === minimapKey) return;
+      minimapKey = key;
+
       const w = miniCanvas.width;
       const h = miniCanvas.height;
       const hole = COURSES[state.holeIndex];
-      mCtx.clearRect(0, 0, w, h);
 
       // Map world coordinates [-110..110, -275..275] onto minimap
       const minZ = Math.min(hole.pin.z, hole.tee.z) - 45;
@@ -3262,39 +3363,43 @@
       const toMX = (wx) => w * 0.5 + (wx / spanX) * w;
       const toMY = (wz) => ((wz - minZ) / spanZ) * h;
 
-      // Water zones
-      mCtx.fillStyle = '#0284c7';
-      hole.waterZones.forEach(wz => {
-        mCtx.beginPath();
-        mCtx.ellipse(toMX(wz.x), toMY(wz.z), (wz.rx / spanX) * w, (wz.rz / spanZ) * h, 0, 0, Math.PI * 2);
-        mCtx.fill();
-      });
+      const baseKey = `${state.holeIndex}:${w}:${h}`;
+      if (baseKey !== minimapBaseKey) {
+        minimapBaseKey = baseKey;
+        miniBaseCtx.clearRect(0, 0, w, h);
 
-      // Fairway corridor
-      mCtx.strokeStyle = '#22c55e';
-      mCtx.lineWidth = hole.width;
-      mCtx.lineCap = 'round';
-      mCtx.lineJoin = 'round';
-      mCtx.beginPath();
-      hole.spine.forEach((pt, idx) => {
-        if (idx === 0) mCtx.moveTo(toMX(pt.x), toMY(pt.z));
-        else mCtx.lineTo(toMX(pt.x), toMY(pt.z));
-      });
-      mCtx.stroke();
+        miniBaseCtx.fillStyle = '#0284c7';
+        hole.waterZones.forEach(wz => {
+          miniBaseCtx.beginPath();
+          miniBaseCtx.ellipse(toMX(wz.x), toMY(wz.z), (wz.rx / spanX) * w, (wz.rz / spanZ) * h, 0, 0, Math.PI * 2);
+          miniBaseCtx.fill();
+        });
 
-      // Bunkers
-      mCtx.fillStyle = '#fbbf24';
-      hole.bunkers.forEach(b => {
-        mCtx.beginPath();
-        mCtx.ellipse(toMX(b.x), toMY(b.z), Math.max(3, (b.rx / spanX) * w), Math.max(3, (b.rz / spanZ) * h), 0, 0, Math.PI * 2);
-        mCtx.fill();
-      });
+        miniBaseCtx.strokeStyle = '#22c55e';
+        miniBaseCtx.lineWidth = hole.width;
+        miniBaseCtx.lineCap = 'round';
+        miniBaseCtx.lineJoin = 'round';
+        miniBaseCtx.beginPath();
+        hole.spine.forEach((pt, idx) => {
+          if (idx === 0) miniBaseCtx.moveTo(toMX(pt.x), toMY(pt.z));
+          else miniBaseCtx.lineTo(toMX(pt.x), toMY(pt.z));
+        });
+        miniBaseCtx.stroke();
 
-      // Green
-      mCtx.fillStyle = '#34d399';
-      mCtx.beginPath();
-      mCtx.arc(toMX(hole.pin.x), toMY(hole.pin.z), Math.max(7, (hole.greenRadius / spanX) * w), 0, Math.PI * 2);
-      mCtx.fill();
+        miniBaseCtx.fillStyle = '#fbbf24';
+        hole.bunkers.forEach(b => {
+          miniBaseCtx.beginPath();
+          miniBaseCtx.ellipse(toMX(b.x), toMY(b.z), Math.max(3, (b.rx / spanX) * w), Math.max(3, (b.rz / spanZ) * h), 0, 0, Math.PI * 2);
+          miniBaseCtx.fill();
+        });
+
+        miniBaseCtx.fillStyle = '#34d399';
+        miniBaseCtx.beginPath();
+        miniBaseCtx.arc(toMX(hole.pin.x), toMY(hole.pin.z), Math.max(7, (hole.greenRadius / spanX) * w), 0, Math.PI * 2);
+        miniBaseCtx.fill();
+      }
+      mCtx.clearRect(0, 0, w, h);
+      mCtx.drawImage(miniBaseCanvas, 0, 0);
 
       // Aim vector line
       const bx = toMX(state.ballPos.x);
@@ -3564,7 +3669,7 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.fov = window.innerHeight > window.innerWidth ? 62 : 48;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 1.75));
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
     handleResize();
