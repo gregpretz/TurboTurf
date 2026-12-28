@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>TURBO TURF: ARCADE LINKS</title>
   <meta name="claude:search" content="A 3D golf game with nine holes, playable by touch or mouse. Swipe or drag to swing, aim, pick clubs, practice putting and keep a scorecard. A realistic-looking course with trees, water and bunkers.">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -568,7 +570,11 @@
       .green-reader-main { font-size:18px; }
       .green-reader-kicker,.green-reader-note { font-size:8px; }
     }
-\n  </style>
+\n    #shot-row { width:100%; grid-column:1 / -1; flex:0 0 100%; display:flex; gap:6px; margin-bottom:8px; }
+    #shot-row.off { visibility:hidden; }
+    .shot-btn { flex:1; min-height:38px; padding:3px 4px; border-radius:8px; background:#1e293b; border:2px solid #38bdf8; color:#e0f2fe; font:700 12px 'Chakra Petch',sans-serif; text-transform:uppercase; cursor:pointer; white-space:pre-line; line-height:1.2; }
+    .shot-btn.on { border-color:#facc15; color:#facc15; }
+  </style>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -637,7 +643,12 @@
       <span class="stat-label">Active Club</span>
       <span class="stat-label" id="club-carry-label" style="color:#facc15;">MAX 260 YD</span>
     </div>
-    <div class="club-controls">
+    <div id="shot-row">
+        <button class="shot-btn" id="shot-shape" title="Shot shape (Q)"></button>
+        <button class="shot-btn" id="shot-height" title="Trajectory (E)"></button>
+        <button class="shot-btn" id="shot-spin" title="Ball spin (R)"></button>
+      </div>
+      <div class="club-controls">
       <button class="club-step-btn" id="btn-club-prev">▼</button>
       <div>
         <div id="club-name" class="arcade-font">DRIVER</div>
@@ -712,7 +723,7 @@
         MAX_FRAME_DT: 0.05,
         BALL_RADIUS: 0.14,       // Slightly exaggerated for crisp arcade visibility
         CUP_RADIUS: 0.42,        // Generous arcade cup radius (yards)
-        CUP_MAX_DROP_SPEED: 8.5, // Max ball speed (yd/s) to drop into cup cleanly
+        CUP_MAX_DROP_SPEED: 2.5, // Max ball speed (yd/s) to drop into cup cleanly
         WATER_LEVEL: -1.8,       // Global water plane elevation
         MAX_SHOT_TIME: 12.0      // Failsafe timeout so a shot can never hang
       },
@@ -2238,7 +2249,61 @@
       state.windDir = Math.random() * Math.PI * 2;
     }
 
+    // Shot shaping: index into each list
+    const SHOT = {
+      shape: ['Straight', 'Draw', 'Fade'],
+      height: ['Normal', 'Low', 'High'],
+      spin: ['Standard', 'Bite', 'Spin back', 'Topspin']
+    };
+    let shotSel = { shape: 0, height: 0, spin: 0 };
+    const isPutting = () => CONFIG.CLUBS[state.clubIndex].isPutter;
+
+    function shotSidespin(lie) {
+      if (isPutting()) return 0;
+      const hand = state.handedness === 'LEFT' ? -1 : 1;
+      return [0, -1, 1][shotSel.shape] * hand * 1.7 * CONFIG.SURFACES[lie].spinMult;
+    }
+    function shotBackspin(club, lie) {
+      const mult = club.isPutter ? 1 : [1, 1.25, 1.4, -0.35][shotSel.spin];
+      return club.backspin * mult * CONFIG.SURFACES[lie].spinMult;
+    }
+    // Applied once, at the first landing
+    function applyLandingSpin(club, surface, vel) {
+      if (club.isPutter || !shotSel.spin || surface === 'SAND' || surface === 'ROUGH') return;
+      const q = CONFIG.SURFACES[state.shotLie].spinMult; // poor lies give less spin
+      const green = surface === 'GREEN';
+      const h = Math.hypot(vel.x, vel.z);
+      if (h < 0.1) return;
+      let k;
+      if (shotSel.spin === 1) k = 1 - 0.95 * q;            // bite
+      else if (shotSel.spin === 3) k = 1 + 0.8 * q;        // topspin
+      else if (club.loftDeg >= 27) {                    // spin back: 7-iron and up
+        k = -(green ? 11 : 7) * q * Math.min(1, club.loftDeg / 40) / h;
+        state.ballSpin.backspin = 0;
+      } else k = 1 - 0.5 * q;                           // long clubs only check
+      vel.x *= k; vel.z *= k;
+    }
+    function updateShotButtons() {
+      document.getElementById('shot-row').classList.toggle('off', isPutting());
+      for (const key in SHOT) {
+        const el = document.getElementById('shot-' + key);
+        el.textContent = key + '\n' + SHOT[key][shotSel[key]];
+        el.classList.toggle('on', shotSel[key] > 0);
+      }
+    }
+    function cycleShot(key) {
+      if (state.phase !== 'AIMING' || isPutting()) return;
+      shotSel[key] = (shotSel[key] + 1) % SHOT[key].length;
+      updateHUD();
+    }
+    for (const key in SHOT) document.getElementById('shot-' + key).addEventListener('click', e => { e.currentTarget.blur(); cycleShot(key); });
+    window.addEventListener('keydown', e => {
+      const key = { KeyQ: 'shape', KeyE: 'height', KeyR: 'spin' }[e.code];
+      if (key && !e.repeat) cycleShot(key);
+    });
+
     function autoSelectClub() {
+      shotSel = { shape: 0, height: 0, spin: 0 }; // every new lie starts with a normal shot
       const hole = COURSES[state.holeIndex];
       const distYards = Math.hypot(hole.pin.x - state.ballPos.x, hole.pin.z - state.ballPos.z);
 
@@ -2414,6 +2479,7 @@
         const span = CONFIG.CLUBS[state.clubIndex].isPutter ? 0.38 : 1.05;
         state.aimYaw -= (e.clientX - aimDrag.x) / window.innerWidth * span;
         aimDrag.x = e.clientX;
+        updateHUD();
         return;
       }
 
@@ -2587,10 +2653,13 @@
       state.slow = 0;
       state.ballVel.copy(launchVelocity(club, state.aimYaw + launchAzimuthError, totalPowerRatio, state.lie));
 
-      state.ballSpin.backspin = club.backspin * totalPowerRatio * lieProps.spinMult;
-      state.ballSpin.sidespin = club.isPutter ? 0 : sidespin * totalPowerRatio;
+      state.ballSpin.backspin = shotBackspin(club, state.lie) * totalPowerRatio;
+      state.shotLie = state.lie;
+      state.landed = false;
+      state.ballSpin.sidespin = club.isPutter ? 0 : (sidespin + shotSidespin(state.lie)) * totalPowerRatio;
 
       state.shotTimer = 0;
+      state.lipped = false;
       state.phase = 'FLIGHT';
       golfer.followThroughTimer = 2.2;
       resetBallTrail();
@@ -2607,12 +2676,13 @@
 
     function puttRange() {
       const pin = COURSES[state.holeIndex].pin;
-      return Math.max(8, Math.min(35, Math.hypot(pin.x - state.ballPos.x, pin.z - state.ballPos.z) * 1.6));
+      return Math.max(4, Math.min(35, Math.hypot(pin.x - state.ballPos.x, pin.z - state.ballPos.z) * 1.6));
     }
 
     function launchVelocity(club, yaw, power, lie) {
-      const loft = THREE.MathUtils.degToRad(club.loftDeg);
-      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : Math.pow(power, 0.94)) * CONFIG.SURFACES[lie].powerMult;
+      const h = club.isPutter ? 0 : shotSel.height;
+      const loft = THREE.MathUtils.degToRad(Math.min(56, club.loftDeg * [1, 0.7, 1.35][h]));
+      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : Math.pow(power, 0.94)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h];
       return new THREE.Vector3(-Math.sin(yaw) * v * Math.cos(loft), v * Math.sin(loft), -Math.cos(yaw) * v * Math.cos(loft));
     }
 
@@ -2623,9 +2693,12 @@
       const spin = { ...state.ballSpin }, mesh = ballMesh.position.clone(), rot = ballMesh.rotation.clone();
       const club = CONFIG.CLUBS[clubIndex];
       SIM = true;
+      state.lipped = false;
       Object.assign(state, { clubIndex, phase: 'FLIGHT', shotTimer: 0, slow: 0 });
       state.ballVel.copy(launchVelocity(club, yaw, power, state.lie));
-      state.ballSpin = { backspin: club.backspin * CONFIG.SURFACES[state.lie].spinMult, sidespin: 0 };
+      state.ballSpin = { backspin: shotBackspin(club, state.lie), sidespin: shotSidespin(state.lie) };
+      const keepLie = state.shotLie, keepLanded = state.landed;
+      state.shotLie = state.lie; state.landed = false;
       const path = [state.ballPos.clone()];
       for (let n = 1; state.phase === 'FLIGHT' && n < 2400; n++) {
         stepBallPhysics(CONFIG.WORLD.FIXED_DT);
@@ -2634,6 +2707,7 @@
       const result = { path, end: state.ballPos.clone(), penalty: state.phase === 'PENALTY' };
       path.push(result.end);
       SIM = false;
+      state.shotLie = keepLie; state.landed = keepLanded;
       Object.assign(state, keep);
       vecs.forEach(([k, v]) => state[k].copy(v));
       state.ballSpin = spin;
@@ -2879,6 +2953,8 @@
             state.ballSpin.sidespin *= 0.72;
           }
 
+          if (!state.landed) { state.landed = true; applyLandingSpin(club, newTd.surface, vel); }
+
           if (!SIM) sfx.playBounce(impactVelY, newTd.surface);
           if (SIM) {
           } else if (newTd.surface === 'SAND') {
@@ -2896,8 +2972,18 @@
       // Cup / Hole-Out Check!
       const distToCup = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
       const horizSpeed = Math.hypot(vel.x, vel.z);
+      if (distToCup > CONFIG.WORLD.CUP_RADIUS) state.lipped = false;
+      else if (!FLAT && !state.lipped && horizSpeed > CONFIG.WORLD.CUP_MAX_DROP_SPEED && Math.abs(pos.y - newGroundY) < 0.2) {
+        // Too fast: catch the rim, deflect and lose pace
+        const side = (vel.x * (hole.pin.z - pos.z) - vel.z * (hole.pin.x - pos.x)) > 0 ? -0.6 : 0.6;
+        const c = Math.cos(side), n = Math.sin(side), vx = vel.x, vz = vel.z;
+        vel.x = (vx * c - vz * n) * 0.65;
+        vel.z = (vx * n + vz * c) * 0.65;
+        state.lipped = true;
+        if (!SIM) showCallout('LIP OUT!', 'TOO MUCH PACE');
+      }
       if (
-        !FLAT && distToCup <= CONFIG.WORLD.CUP_RADIUS &&
+        !FLAT && !state.lipped && distToCup <= CONFIG.WORLD.CUP_RADIUS &&
         Math.abs(pos.y - newGroundY) < 0.35 &&
         horizSpeed <= CONFIG.WORLD.CUP_MAX_DROP_SPEED
       ) {
@@ -3032,7 +3118,7 @@
       targetRingMesh.visible = showAim;
       if (!showAim) return;
 
-      const key = [state.holeIndex, state.clubIndex, state.aimYaw.toFixed(3), state.ballPos.x.toFixed(2), state.ballPos.y.toFixed(2), state.ballPos.z.toFixed(2), state.windSpeed, state.windDir.toFixed(3)].join();
+      const key = [shotSel.shape, shotSel.height, shotSel.spin, state.handedness, state.holeIndex, state.clubIndex, state.aimYaw.toFixed(3), state.ballPos.x.toFixed(2), state.ballPos.y.toFixed(2), state.ballPos.z.toFixed(2), state.windSpeed, state.windDir.toFixed(3)].join();
       if (key === aimKey) return;
       aimKey = key;
       const shot = simulateShot(state.clubIndex, state.aimYaw);
@@ -3363,11 +3449,12 @@
 
       document.getElementById('hud-wind').textContent = `${state.windSpeed} MPH`;
       // Wind arrow relative to player's current aim direction
-      const relWindRad = state.windDir + state.aimYaw;
-      const deg = THREE.MathUtils.radToDeg(relWindRad);
-      document.getElementById('wind-arrow').style.transform = `rotate(${-deg}deg)`;
+      const relWindRad = state.windDir - state.aimYaw;
+      const deg = 180 - THREE.MathUtils.radToDeg(relWindRad);
+      document.getElementById('wind-arrow').style.transform = `rotate(${deg}deg)`;
 
       document.getElementById('hole-title-mini').textContent = `HOLE ${state.holeIndex + 1}: ${hole.name}`;
+      updateShotButtons();
       document.getElementById('club-name').textContent = club.name;
       document.getElementById('club-carry-label').textContent = club.isPutter ? `MAX ${Math.round(puttRange() * 3)} FT` : `MAX ${club.targetYards} YD`;
 
@@ -3383,9 +3470,9 @@
         const n = getTerrainNormal(state.ballPos.x, state.ballPos.z, state.holeIndex, new THREE.Vector3());
         const grade = Math.hypot(n.x, n.z) / Math.max(0.001, n.y) * 100;
         const downhillX = -n.x, downhillZ = -n.z;
-        const angle = Math.atan2(downhillX, -downhillZ);
+        const angle = Math.atan2(downhillX, -downhillZ) + state.aimYaw;
         const dirs = ['↑','↗','→','↘','↓','↙','←','↖'];
-        const idx = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+        const idx = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
         document.getElementById('green-break-arrow').textContent = dirs[idx];
         document.getElementById('green-break-value').textContent = `${grade.toFixed(1)}%`;
         document.getElementById('green-break-note').textContent =
@@ -3443,6 +3530,10 @@
         desc.style.display = 'block';
         cta.textContent = 'TEE OFF!';
         cta.onclick = () => {
+          // Fullscreen must be requested directly from a tap or click
+          const root = document.documentElement;
+          const goFull = root.requestFullscreen || root.webkitRequestFullscreen;
+          if (goFull) { try { const p = goFull.call(root); if (p) p.catch(() => {}); } catch {} }
           overlay.classList.add('hidden');
           sfx.init();
           loadHole(0);
@@ -3509,7 +3600,18 @@
       document.getElementById('btn-mute').textContent = isMuted ? '🔇 MUTED' : '🔊 SFX';
     });
 
-    document.getElementById('btn-restart').addEventListener('click', () => {
+    let restartArmed = null;
+    document.getElementById('btn-restart').addEventListener('click', e => {
+      const btn = e.currentTarget;
+      btn.blur();
+      const disarm = () => { clearTimeout(restartArmed); restartArmed = null; btn.textContent = 'Restart'; };
+      if (!restartArmed) {
+        e.stopPropagation(); // keep the phone menu open for the second tap
+        btn.textContent = 'Tap again to restart';
+        restartArmed = setTimeout(disarm, 3000);
+        return;
+      }
+      disarm();
       document.getElementById('modal-overlay').classList.add('hidden');
       resetRound();
     });
