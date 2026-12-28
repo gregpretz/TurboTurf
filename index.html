@@ -1232,7 +1232,15 @@
 
       // Compute reference green center height
       const greenBaseH = [6.4, 2.0, 6.1][hole.style];
-      const tiltedGreenH = greenBaseH + dxPin * hole.greenTilt.gx + dzPin * hole.greenTilt.gz;
+      // Multi-scale, low-amplitude putting contours: broad shoulders plus a gentle
+      // asymmetric roll. These remain deterministic so the green reads consistently.
+      const greenR = Math.max(0.001, hole.greenRadius);
+      const gx = dxPin / greenR, gz = dzPin / greenR;
+      const broadContour = 0.34 * Math.sin(gx * 3.1 + hole.style * 0.8) * Math.cos(gz * 2.7 - 0.35);
+      const subtleRidge = 0.16 * Math.sin((gx + gz * 0.72) * 5.0 + hole.style);
+      const cupBowl = -0.10 * Math.exp(-(dxPin * dxPin + dzPin * dzPin) / 7.0);
+      const tiltedGreenH = greenBaseH + dxPin * hole.greenTilt.gx + dzPin * hole.greenTilt.gz
+        + broadContour + subtleRidge + cupBowl;
 
       if (distPin < hole.greenRadius + 9) {
         const blend = 1 - smoothstep(hole.greenRadius - 1, hole.greenRadius + 9, distPin);
@@ -2719,7 +2727,7 @@
     const SHOT = {
       shape: ['Straight', 'Draw', 'Fade'],
       height: ['Normal', 'Low', 'High'],
-      spin: ['Standard', 'Bite', 'Backspin', 'Topspin']
+      spin: ['Standard', 'Bite', 'Spin back', 'Topspin']
     };
     let shotSel = { shape: 0, height: 0, spin: 0 };
     const isPutting = () => CONFIG.CLUBS[state.clubIndex].isPutter;
@@ -3217,6 +3225,10 @@
         label = effectiveOffsetX > 0 ? 'PUSH RIGHT' : 'PULL LEFT';
       }
       if (speedDelta > 0.03) subLabel += ' • TEMPO BOOST';
+      const lieGrade = getLiePhysics(CONFIG.CLUBS[state.clubIndex], state.aimYaw, state.lie);
+      if (!CONFIG.CLUBS[state.clubIndex].isPutter && Math.abs(lieGrade.power - 1) > 0.035) {
+        subLabel += lieGrade.power < 0.97 ? ' • UNEVEN LIE' : ' • DOWNHILL LIE';
+      }
 
       showCallout(label, subLabel);
       swingReadout.textContent = `${label} (${displayPowerPct}%)`;
@@ -3275,11 +3287,34 @@
       return Math.max(4, Math.min(35, Math.hypot(pin.x - state.ballPos.x, pin.z - state.ballPos.z) * 1.6));
     }
 
+    function getLiePhysics(club, yaw, lie) {
+      if (FLAT || club.isPutter) return { power: 1, loft: 0, yaw: 0, side: 0 };
+      const n = getTerrainNormal(state.ballPos.x, state.ballPos.z, state.holeIndex, new THREE.Vector3());
+      const gradeX = -n.x / Math.max(0.25, n.y);
+      const gradeZ = -n.z / Math.max(0.25, n.y);
+      const forwardX = -Math.sin(yaw), forwardZ = -Math.cos(yaw);
+      const rightX = -forwardZ, rightZ = forwardX;
+      const along = gradeX * forwardX + gradeZ * forwardZ;
+      const across = gradeX * rightX + gradeZ * rightZ;
+      // Uphill lies launch higher and lose a little distance; downhill lies launch lower.
+      // Sidehill lies tilt the effective launch direction and create a small start-line bias.
+      const severity = Math.min(0.24, Math.hypot(gradeX, gradeZ));
+      const surfacePenalty = lie === 'ROUGH' ? 0.035 : lie === 'SAND' ? 0.075 : 0;
+      return {
+        power: THREE.MathUtils.clamp(1 - along * 0.20 - severity * 0.08 - surfacePenalty, 0.76, 1.12),
+        loft: THREE.MathUtils.clamp(along * 8, -5, 5),
+        yaw: THREE.MathUtils.clamp(across * 0.22, -0.10, 0.10),
+        side: THREE.MathUtils.clamp(-across * 1.25, -0.32, 0.32)
+      };
+    }
+
     function launchVelocity(club, yaw, power, lie) {
       const h = club.isPutter ? 0 : shotSel.height;
-      const loft = THREE.MathUtils.degToRad(Math.min(56, club.loftDeg * [1, 0.7, 1.35][h]));
-      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : Math.pow(power, 0.94)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h];
-      return new THREE.Vector3(-Math.sin(yaw) * v * Math.cos(loft), v * Math.sin(loft), -Math.cos(yaw) * v * Math.cos(loft));
+      const lieFx = getLiePhysics(club, yaw, lie);
+      const loft = THREE.MathUtils.degToRad(Math.min(56, club.loftDeg * [1, 0.7, 1.35][h]) + lieFx.loft);
+      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : Math.pow(power, 0.94)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h] * lieFx.power;
+      const launchYaw = yaw + lieFx.yaw;
+      return new THREE.Vector3(-Math.sin(launchYaw) * v * Math.cos(loft), v * Math.sin(loft), -Math.cos(launchYaw) * v * Math.cos(loft));
     }
 
     // Plays a full-power shot silently, then puts everything back
@@ -3314,7 +3349,7 @@
 
     // Tune each club so a full, windless shot on flat ground travels its labelled distance
     function calibrateClubs() {
-      const cacheKey = 'turboTurfClubCal_v4_calfix';
+      const cacheKey = 'turboTurfClubCal_v5_realism';
       try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
         if (Array.isArray(cached) && cached.length === CONFIG.CLUBS.length && cached.every(v => typeof v === 'number' && v > 0)) {
@@ -3444,7 +3479,11 @@
         // Surface rolling friction
         const surf = CONFIG.SURFACES[td.surface] || CONFIG.SURFACES.FAIRWAY;
         const combinedDrag = Math.min(surf.groundFriction, club.rollDrag);
-        const frameFriction = Math.pow(combinedDrag, dt * 60);
+        // Putting pace loses a little more energy at very low speed, preventing
+        // unnaturally long creeping rolls while keeping fast putts lively.
+        const speedNow = Math.hypot(vel.x, vel.z);
+        const lowSpeedBrake = td.surface === 'GREEN' ? THREE.MathUtils.clamp(1 - (0.018 / Math.max(0.12, speedNow)), 0.84, 1) : 1;
+        const frameFriction = Math.pow(combinedDrag * lowSpeedBrake, dt * 60);
         vel.x *= frameFriction;
         vel.z *= frameFriction;
 
@@ -3533,11 +3572,18 @@
 
           if (vDotN < 0) {
             vel.addScaledVector(tmpNormal, -(1 + bounceCoeff) * vDotN);
-            const tangentialRetention = newTd.surface === 'SAND' ? 0.28
-              : newTd.surface === 'ROUGH' ? 0.62
-              : newTd.surface === 'GREEN' ? 0.86 : 0.78;
-            vel.x *= tangentialRetention;
-            vel.z *= tangentialRetention;
+            const tangentialRetention = newTd.surface === 'SAND' ? 0.24
+              : newTd.surface === 'ROUGH' ? 0.54
+              : newTd.surface === 'GREEN' ? 0.88 : 0.80;
+            // Steep, high-speed landings skid more; shallow approaches preserve
+            // more forward energy. Backspin adds grip, while low-spin shots release.
+            const incomingSpeed = Math.max(0.1, vel.length());
+            const incidence = THREE.MathUtils.clamp(impactSpeed / incomingSpeed, 0, 1);
+            const spinGrip = THREE.MathUtils.clamp(state.ballSpin.backspin / 110, 0, 0.24);
+            const skidLoss = THREE.MathUtils.clamp((incidence - 0.42) * 0.10, 0, 0.07);
+            const release = tangentialRetention - skidLoss - spinGrip * (newTd.surface === 'GREEN' ? 0.45 : 0.22);
+            vel.x *= release;
+            vel.z *= release;
 
             // A high-spin approach grips sooner on the green instead of skidding.
             if (newTd.surface === 'GREEN' && state.ballSpin.backspin > 8) {
@@ -3555,7 +3601,10 @@
             applyLandingSpin(club, newTd.surface, vel);
           }
 
-          if (!SIM) sfx.playBounce(impactVelY, newTd.surface);
+          if (!SIM) {
+            sfx.playBounce(impactVelY, newTd.surface);
+            if (newTd.surface === 'GREEN' && impactVelY > 5.5) sfx.playTone(520, 310, 0.075, 'triangle', 0.035);
+          }
           if (SIM) {
           } else if (newTd.surface === 'SAND') {
             spawnBurst(pos, 0xfbbf24, 14, 5);
@@ -3796,9 +3845,9 @@
           const speed = Math.hypot(state.ballVel.x, state.ballVel.z);
           const pullIn = smoothstep(65, 7, distToPin);
           const airborne = smoothstep(2.0, 15.0, b.y - getTerrainData(b.x, b.z, state.holeIndex).height);
-          const backDist = 16.5 - pullIn * 6.0;
-          const upHeight = 5.2 + airborne * 5.0 - pullIn * 1.2;
-          const lead = 10 + Math.min(12, speed * 0.16);
+          const backDist = 18.0 - pullIn * 7.2;
+          const upHeight = 5.8 + airborne * 6.2 - pullIn * 1.5;
+          const lead = 12 + Math.min(15, speed * 0.18);
           desiredPos.set(
             b.x + Math.sin(velAngle) * backDist,
             b.y + upHeight,
