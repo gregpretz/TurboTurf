@@ -859,13 +859,24 @@
     class SoundEngine {
       constructor() {
         this.ctx = null;
+        this.output = null;
         this.muted = false;
+        this.ambientBed = null;
+        this.flightBed = null;
+        this.menuTimer = null;
+        this.birdTimer = null;
+        this.ambienceActive = false;
       }
 
       init() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+            this.output = this.ctx.createGain();
+            this.output.gain.value = this.muted ? 0 : 1;
+            this.output.connect(this.ctx.destination);
+          }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume();
@@ -874,6 +885,9 @@
 
       toggleMute() {
         this.muted = !this.muted;
+        if (this.output && this.ctx) {
+          this.output.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.03);
+        }
         return this.muted;
       }
 
@@ -895,7 +909,7 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output || this.ctx.destination);
         osc.start(now);
         osc.stop(now + duration + 0.02);
       }
@@ -927,24 +941,123 @@
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output || this.ctx.destination);
         noise.start(now);
       }
 
-      playSwing(powerPct, isPutter, lie) {
-        if (isPutter) {
-          this.playTone(520, 260, 0.06, 'triangle', 0.22);
+      createNoiseBed(filterType, filterFreq, volume) {
+        if (!this.ctx || !this.output) return null;
+        const length = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.value = filterFreq;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(volume, this.ctx.currentTime + 0.6);
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.output);
+        source.start();
+        return { source, filter, gain };
+      }
+
+      startAmbience() {
+        this.init();
+        this.ambienceActive = true;
+        if (!this.ambientBed) this.ambientBed = this.createNoiseBed('lowpass', 520, 0.025);
+        if (!this.birdTimer) this.scheduleBird();
+      }
+
+      scheduleBird() {
+        if (!this.ambienceActive) return;
+        this.birdTimer = setTimeout(() => {
+          this.birdTimer = null;
+          if (!this.ambienceActive) return;
+          if (!this.muted) {
+            const base = 1750 + Math.random() * 850;
+            this.playTone(base, base * 1.18, 0.12, 'sine', 0.035);
+            this.playTone(base * 1.16, base * 1.34, 0.10, 'sine', 0.03, 0.16);
+            if (Math.random() > 0.5) this.playTone(base * 0.92, base * 1.08, 0.11, 'sine', 0.028, 0.34);
+          }
+          this.scheduleBird();
+        }, 5500 + Math.random() * 8500);
+      }
+
+      startMenuMusic() {
+        if (!this.ctx) return;
+        if (this.menuTimer) return;
+        const progressions = [
+          [261.63, 329.63, 392.00, 493.88],
+          [220.00, 261.63, 329.63, 440.00],
+          [174.61, 220.00, 261.63, 349.23],
+          [196.00, 246.94, 293.66, 392.00]
+        ];
+        let chord = 0;
+        const playPhrase = () => {
+          const notes = progressions[chord++ % progressions.length];
+          notes.forEach((note, i) => this.playTone(note, note, 1.1, 'sine', 0.022, i * 0.24));
+          this.playTone(notes[0] / 2, notes[0] / 2, 1.7, 'triangle', 0.014);
+        };
+        playPhrase();
+        this.menuTimer = setInterval(playPhrase, 3900);
+      }
+
+      stopMenuMusic() {
+        if (this.menuTimer) clearInterval(this.menuTimer);
+        this.menuTimer = null;
+      }
+
+      startFlightSound() {
+        this.init();
+        this.stopFlightSound();
+        this.flightBed = this.createNoiseBed('bandpass', 950, 0.001);
+        if (this.flightBed && this.ctx) {
+          this.flightBed.filter.Q.value = 0.7;
+          this.flightBed.gain.gain.setTargetAtTime(0.055, this.ctx.currentTime + 0.15, 0.12);
+        }
+      }
+
+      updateFlightSound(speed) {
+        if (!this.flightBed || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.flightBed.filter.frequency.setTargetAtTime(500 + Math.min(65, speed) * 26, now, 0.12);
+        this.flightBed.gain.gain.setTargetAtTime(0.012 + Math.min(65, speed) * 0.001, now, 0.12);
+      }
+
+      stopFlightSound() {
+        if (!this.flightBed || !this.ctx) return;
+        const bed = this.flightBed;
+        this.flightBed = null;
+        bed.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.035);
+        bed.source.stop(this.ctx.currentTime + 0.18);
+      }
+
+      playSwing(powerPct, club, lie) {
+        if (club.isPutter) {
+          this.playTone(520 + Math.random() * 45, 245, 0.075, 'triangle', 0.20);
           return;
         }
-        // Club whoosh + crisp impact
-        this.playNoise(0.14, 650 + powerPct * 4, 'bandpass', 0.18);
+        const isWood = /DRIVER|WOOD/.test(club.name);
+        const isWedge = /WEDGE/.test(club.name);
+        const variation = (Math.random() - 0.5) * 24;
+        this.playNoise(0.12, (isWood ? 520 : 760) + powerPct * 2.5, 'bandpass', 0.13);
         if (lie === 'SAND') {
-          this.playNoise(0.24, 900, 'lowpass', 0.35);
-          this.playTone(180, 90, 0.12, 'triangle', 0.2);
+          this.playNoise(0.20, 760, 'lowpass', 0.28);
+          this.playTone(165 + variation, 78, 0.13, 'triangle', 0.18);
+        } else if (isWood) {
+          const pitch = 185 + powerPct * 0.72 + variation;
+          this.playTone(pitch, 72, 0.15, 'triangle', 0.34);
+          this.playTone(1050, 360, 0.055, 'sine', 0.13);
         } else {
-          const pitch = 240 + powerPct * 1.4;
-          this.playTone(pitch, 85, 0.11, 'triangle', 0.36);
-          this.playTone(1350, 420, 0.05, 'sine', 0.2);
+          const pitch = 225 + powerPct * 0.68 + club.loftDeg * 2.1 + variation;
+          this.playTone(pitch, isWedge ? 125 : 90, 0.105, 'triangle', isWedge ? 0.27 : 0.33);
+          this.playTone(isWedge ? 1750 : 1420, 480, 0.05, 'sine', 0.17);
         }
       }
 
@@ -952,17 +1065,29 @@
         if (speed < 1.2) return;
         const vol = Math.min(0.22, speed * 0.012);
         if (surface === 'SAND') {
-          this.playNoise(0.12, 600, 'lowpass', vol * 1.3);
-        } else if (surface === 'GREEN' || surface === 'FAIRWAY') {
-          this.playTone(190, 95, 0.06, 'sine', vol);
+          this.playNoise(0.18, 720, 'lowpass', vol * 1.25);
+          this.playTone(130, 75, 0.10, 'sine', vol * 0.55);
+        } else if (surface === 'GREEN') {
+          this.playTone(650, 320, 0.045, 'sine', vol * 0.65);
+          this.playTone(205, 125, 0.055, 'triangle', vol * 0.62);
+        } else if (surface === 'FAIRWAY' || surface === 'TEE') {
+          this.playNoise(0.07, 1450, 'highpass', vol * 0.34);
+          this.playTone(185, 90, 0.065, 'sine', vol);
+        } else if (surface === 'ROUGH') {
+          this.playNoise(0.16, 850, 'lowpass', vol * 0.9);
+          this.playTone(150, 80, 0.08, 'triangle', vol * 0.6);
         } else {
           this.playTone(140, 70, 0.07, 'triangle', vol);
         }
       }
 
       playTreeHit() {
-        this.playTone(165, 65, 0.14, 'square', 0.26);
-        this.playNoise(0.15, 1400, 'bandpass', 0.22);
+        this.playTone(165 + Math.random() * 35, 65, 0.14, 'square', 0.24);
+        this.playNoise(0.13, 1250, 'bandpass', 0.19);
+      }
+
+      playLeaves() {
+        this.playNoise(0.23, 2100, 'highpass', 0.09);
       }
 
       playSplash() {
@@ -970,14 +1095,50 @@
         this.playTone(320, 90, 0.32, 'sine', 0.22);
       }
 
-      playCupDrop() {
-        // Classic cup rattle + celebratory arcade arpeggio
+      playCrowdSwell(duration, filterFreq, peakGain) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const length = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = filterFreq;
+        filter.Q.value = 0.65;
+        const gain = this.ctx.createGain();
+        const now = this.ctx.currentTime;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(peakGain, now + 0.45);
+        gain.gain.setValueAtTime(peakGain, now + duration * 0.58);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.output || this.ctx.destination);
+        source.start(now);
+        source.stop(now + duration + 0.02);
+      }
+
+      playCupDrop(celebration = false) {
         this.playTone(420, 290, 0.07, 'triangle', 0.25, 0.00);
         this.playTone(540, 380, 0.08, 'triangle', 0.25, 0.06);
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((n, idx) => {
+        if (celebration) this.playCelebration(celebration);
+        else [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
           this.playTone(n, n * 1.01, 0.24, 'square', 0.14, 0.14 + idx * 0.08);
         });
+      }
+
+      playCelebration(kind) {
+        const notes = kind === 'ACE'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : [392, 493.88, 587.33, 783.99];
+        notes.forEach((n, idx) => this.playTone(n, n * 1.01, 0.32, 'square', 0.13, 0.10 + idx * 0.11));
+        this.playCrowdSwell(kind === 'ACE' ? 2.0 : 1.55, 850, kind === 'ACE' ? 0.22 : 0.15);
+        this.playCrowdSwell(kind === 'ACE' ? 1.45 : 1.1, 1550, kind === 'ACE' ? 0.09 : 0.055);
+        this.playTone(kind === 'ACE' ? 1480 : 1180, kind === 'ACE' ? 1960 : 1560, 0.65, 'sine', 0.07, 0.12);
       }
 
       playPerfectChime() {
@@ -3432,7 +3593,8 @@
       state.phase = 'FLIGHT';
       golfer.followThroughTimer = 2.2;
       resetBallTrail();
-      sfx.playSwing(displayPowerPct, club.isPutter, state.lie);
+      sfx.playSwing(displayPowerPct, club, state.lie);
+      sfx.startFlightSound();
     }
 
     /**
@@ -3686,7 +3848,7 @@
           vel.multiplyScalar(Math.pow(0.18, dt));
           if (!SIM && Math.random() < 0.12) {
             spawnBurst(pos, 0x22c55e, 4, 3);
-            sfx.playTreeHit();
+            sfx.playLeaves();
           }
         }
       }
@@ -3758,6 +3920,7 @@
 
           if (!state.landed) {
             state.landed = true;
+            if (!SIM) sfx.stopFlightSound();
             if (!SIM) state.firstBouncePos = pos.clone();
             applyLandingSpin(club, newTd.surface, vel);
           }
@@ -3850,6 +4013,7 @@
     }
 
     function handleHazardPenalty(title, sub, colorHex, isWater) {
+      sfx.stopFlightSound();
       if (isWater) {
         sfx.playSplash();
         spawnBurst(new THREE.Vector3(state.ballPos.x, CONFIG.WORLD.WATER_LEVEL + 0.2, state.ballPos.z), colorHex, 26, 9);
@@ -3881,15 +4045,16 @@
     }
 
     function handleHoleOut() {
+      sfx.stopFlightSound();
       const hole = COURSES[state.holeIndex];
       const groundY = getTerrainData(hole.pin.x, hole.pin.z, state.holeIndex).height;
       state.ballPos.set(hole.pin.x, groundY - 0.06, hole.pin.z);
       state.ballVel.set(0, 0, 0);
       ballMesh.position.copy(state.ballPos);
 
-      sfx.playCupDrop();
       spawnBurst(new THREE.Vector3(hole.pin.x, groundY + 0.4, hole.pin.z), 0xfacc15, 28, 8);
       if (state.practice) {
+        sfx.playCupDrop();
         showCallout('HOLED!', `${++state.practice.made} PUTTS MADE`);
         state.phase = 'HOLE_OUT';
         setTimeout(() => { if (state.practice) placePractice(); }, 1500);
@@ -3900,6 +4065,8 @@
       const finalStrokes = state.stroke;
       state.scores[rPos] = finalStrokes;
       const diff = finalStrokes - hole.par;
+      const celebration = finalStrokes === 1 ? 'ACE' : (diff <= -2 ? 'EAGLE' : false);
+      sfx.playCupDrop(celebration);
 
       let term = 'PAR!';
       if (finalStrokes === 1) term = 'HOLE IN ONE!!';
@@ -4509,6 +4676,8 @@
           if (goFull) { try { const p = goFull.call(root); if (p) p.catch(() => {}); } catch {} }
           overlay.classList.add('hidden');
           sfx.init();
+          sfx.stopMenuMusic();
+          sfx.startAmbience();
           resetRound();
         };
         const saved = loadSavedRoundData();
@@ -4519,6 +4688,8 @@
           resumeBtn.onclick = () => {
             overlay.classList.add('hidden');
             sfx.init();
+            sfx.stopMenuMusic();
+            sfx.startAmbience();
             resumeSavedRound(saved);
           };
         }
@@ -4528,6 +4699,8 @@
         cta.textContent = 'PLAY AGAIN';
         cta.onclick = () => {
           overlay.classList.add('hidden');
+          sfx.stopMenuMusic();
+          sfx.startAmbience();
           resetRound();
         };
       } else if (state.phase === 'HOLE_OUT') {
@@ -4535,12 +4708,16 @@
         cta.textContent = `NEXT HOLE (${rPos + 2} / ${state.activeHoleIndices.length})`;
         cta.onclick = () => {
           overlay.classList.add('hidden');
+          sfx.stopMenuMusic();
           loadHole(state.activeHoleIndices[rPos + 1]);
         };
       } else {
         desc.style.display = 'none';
         cta.textContent = 'RESUME PLAY';
-        cta.onclick = () => overlay.classList.add('hidden');
+        cta.onclick = () => {
+          overlay.classList.add('hidden');
+          sfx.stopMenuMusic();
+        };
       }
 
       if (isRoundOver && state.scores.length === state.activeHoleIndices.length && state.scores.every(v => v !== null && v !== undefined)) {
@@ -4550,9 +4727,17 @@
         `${activePack.name} · PAR ${totalPar}` + (bestScore() ? ` · BEST ${bestScore()}` : '');
 
       overlay.classList.remove('hidden');
+      sfx.startMenuMusic();
     }
 
     // Button & Keyboard Event Listeners
+    document.addEventListener('pointerdown', e => {
+      if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
+        sfx.init();
+        if (!e.target.closest('#modal-cta-btn, #modal-resume-btn')) sfx.startMenuMusic();
+      }
+    }, { capture: true });
+
     document.getElementById('btn-club-prev').addEventListener('click', () => {
       if (state.phase !== 'AIMING') return;
       state.clubIndex = (state.clubIndex + 1) % CONFIG.CLUBS.length;
@@ -4570,6 +4755,7 @@
       if (overlay.classList.contains('hidden')) openScorecardModal(false);
       else if (state.phase !== 'TITLE' && state.phase !== 'HOLE_OUT' && state.phase !== 'ROUND_END') {
         overlay.classList.add('hidden');
+        sfx.stopMenuMusic();
       }
     });
 
@@ -4594,6 +4780,8 @@
       state.practice = null;
       state.mulliganBackup = null;
       state.phase = 'TITLE';
+      sfx.init();
+      sfx.startMenuMusic();
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
       state.activeHoleIndices = pack.indices.slice();
       state.scores = Array(state.activeHoleIndices.length).fill(null);
@@ -4696,7 +4884,9 @@
           stepBallPhysics(CONFIG.WORLD.FIXED_DT);
           state.physicsAcc -= CONFIG.WORLD.FIXED_DT;
         }
+        sfx.updateFlightSound(state.ballVel.length());
       } else {
+        sfx.stopFlightSound();
         state.physicsAcc = 0;
       }
 
