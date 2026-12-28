@@ -3080,6 +3080,8 @@
       const startH = getTerrainData(hole.tee.x, hole.tee.z, idx).height;
       state.ballPos.set(hole.tee.x, startH + CONFIG.WORLD.BALL_RADIUS, hole.tee.z);
       state.ballVel.set(0, 0, 0);
+      ballMesh.position.copy(state.ballPos);
+      ballMesh.rotation.set(0, 0, 0);
       state.lastSafePos.copy(state.ballPos);
       state.shotStartPos.copy(state.ballPos);
       state.lie = 'TEE';
