@@ -3197,27 +3197,104 @@
       if (key && !e.repeat) cycleShot(key);
     });
 
+    function getTargetAimPoint(hole, distToPin) {
+      // On doglegs / multi-segment holes, aim at the next reachable fairway waypoint
+      // when far from the green so club selection evaluates the true landing corridor.
+      if (distToPin > 210 && hole.spine && hole.spine.length > 2) {
+        let closestIdx = 0;
+        let closestDist = Infinity;
+        for (let i = 0; i < hole.spine.length; i++) {
+          const d = Math.hypot(hole.spine[i].x - state.ballPos.x, hole.spine[i].z - state.ballPos.z);
+          if (d < closestDist) {
+            closestDist = d;
+            closestIdx = i;
+          }
+        }
+        for (let i = closestIdx; i < hole.spine.length - 1; i++) {
+          const wp = hole.spine[i];
+          const d = Math.hypot(wp.x - state.ballPos.x, wp.z - state.ballPos.z);
+          if (d >= 115 && d <= 275) {
+            return wp;
+          }
+        }
+      }
+      return hole.pin;
+    }
+
     function autoSelectClub() {
       shotSel = { shape: 0, height: 0, spin: 0 }; // every new lie starts with a normal shot
       const hole = COURSES[state.holeIndex];
       const distYards = Math.hypot(hole.pin.x - state.ballPos.x, hole.pin.z - state.ballPos.z);
 
-      if (state.lie !== 'SAND' && (state.lie === 'GREEN' || distYards <= 24)) {
+      // 1. Putter on green or short fringe chips (outside bunkers)
+      if (state.lie !== 'SAND' && (state.lie === 'GREEN' || distYards <= 22)) {
         state.clubIndex = CONFIG.CLUBS.length - 1; // Putter
         return;
       }
-      const ux = (hole.pin.x - state.ballPos.x) / distYards, uz = (hole.pin.z - state.ballPos.z) / distYards;
+
+      // 2. Compute effective "plays-like" target distance (elevation, wind, lie power)
+      const targetPt = getTargetAimPoint(hole, distYards);
+      const targetDist = Math.max(1, Math.hypot(targetPt.x - state.ballPos.x, targetPt.z - state.ballPos.z));
+      const ux = (targetPt.x - state.ballPos.x) / targetDist;
+      const uz = (targetPt.z - state.ballPos.z) / targetDist;
       const yaw = Math.atan2(-ux, -uz);
-      let best = CONFIG.CLUBS.length - 2, bestScore = Infinity;
-      for (let i = CONFIG.CLUBS.length - 2; i >= 0; i--) {
-        if (i === 0 && state.lie !== 'TEE' && state.lie !== 'FAIRWAY') continue;
-        const r = simulateShot(i, yaw);
-        const gone = (r.end.x - state.ballPos.x) * ux + (r.end.z - state.ballPos.z) * uz;
-        // coming up short can be fixed with a longer club; long shots can be eased off
-        const score = (r.penalty ? 10000 : 0) + (gone < distYards * 0.95 ? (distYards - gone) * 3 : gone - distYards);
-        if (score < bestScore) { bestScore = score; best = i; }
+
+      const targetH = getTerrainData(targetPt.x, targetPt.z, state.holeIndex).height;
+      const elevYds = targetH - (state.ballPos.y - CONFIG.WORLD.BALL_RADIUS);
+      const windAlongAim = Math.sin(state.windDir - yaw) * state.windSpeed;
+      const windYds = -windAlongAim * 0.65;
+      const lieMult = CONFIG.SURFACES[state.lie]?.powerMult || 1.0;
+      const playsLikeYards = Math.max(10, (targetDist + elevYds + windYds) / lieMult);
+
+      // 3. Build eligible club list (no Putter; no Driver off rough/sand or short approaches)
+      const maxSwingIdx = CONFIG.CLUBS.length - 2; // SAND WEDGE
+      const eligible = [];
+      for (let i = 0; i <= maxSwingIdx; i++) {
+        if (i === 0 && ((state.lie !== 'TEE' && state.lie !== 'FAIRWAY') || playsLikeYards < 215)) continue;
+        eligible.push(i);
       }
-      state.clubIndex = best;
+
+      // 4. Choose the distance-based best-fit baseline club first
+      let baselineIdx = eligible[eligible.length - 1];
+      let bestDistErr = Infinity;
+      for (const i of eligible) {
+        const carry = CONFIG.CLUBS[i].targetYards;
+        const err = carry < playsLikeYards ? (playsLikeYards - carry) * 1.35 : (carry - playsLikeYards);
+        if (err < bestDistErr) {
+          bestDistErr = err;
+          baselineIdx = i;
+        }
+      }
+
+      // 5. Simulate baseline and nearby clubs only to avoid clear water/OB penalties
+      // without ever dropping to a wedge on a long shot.
+      const basePos = eligible.indexOf(baselineIdx);
+      const candidatePositions = [basePos, basePos + 1, basePos - 1, basePos + 2]
+        .filter((p, idx, arr) => p >= 0 && p < eligible.length && arr.indexOf(p) === idx);
+
+      let chosen = baselineIdx;
+      let bestScore = Infinity;
+
+      for (const pos of candidatePositions) {
+        const i = eligible[pos];
+        const clubYards = CONFIG.CLUBS[i].targetYards;
+        // Guardrail: never step down to a club drastically shorter than the baseline
+        if (clubYards < CONFIG.CLUBS[baselineIdx].targetYards * 0.68) continue;
+
+        const r = simulateShot(i, yaw);
+        const gone = Math.hypot(r.end.x - state.ballPos.x, r.end.z - state.ballPos.z);
+        const distDiff = gone < targetDist * 0.95 ? (targetDist - gone) * 1.6 : (gone - targetDist);
+        const stepPenalty = Math.abs(pos - basePos) * 14;
+        const hazardPenalty = r.penalty ? 450 : 0;
+        const score = hazardPenalty + distDiff + stepPenalty;
+
+        if (score < bestScore) {
+          bestScore = score;
+          chosen = i;
+        }
+      }
+
+      state.clubIndex = chosen;
     }
 
     function aimAtPin() {
