@@ -570,10 +570,52 @@
       .green-reader-main { font-size:18px; }
       .green-reader-kicker,.green-reader-note { font-size:8px; }
     }
-\n    #shot-row { width:100%; grid-column:1 / -1; flex:0 0 100%; display:flex; gap:6px; margin-bottom:8px; }
+
+
+    #shot-row { width:100%; grid-column:1 / -1; flex:0 0 100%; display:flex; gap:6px; margin-bottom:8px; }
     #shot-row.off { visibility:hidden; }
     .shot-btn { flex:1; min-height:38px; padding:3px 4px; border-radius:8px; background:#1e293b; border:2px solid #38bdf8; color:#e0f2fe; font:700 12px 'Chakra Petch',sans-serif; text-transform:uppercase; cursor:pointer; white-space:pre-line; line-height:1.2; }
     .shot-btn.on { border-color:#facc15; color:#facc15; }
+    .arcade-btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+    #hud-elev { font-size: 10px; font-weight: 800; color: #c6f36b; letter-spacing: 0.04em; margin-top: 1px; }
+    #minimap-canvas { cursor: crosshair; }
+    .mode-bar { display: flex; justify-content: center; gap: 10px; margin: 10px 0 6px; flex-wrap: wrap; }
+    .mode-pill { background: rgba(15, 23, 42, 0.85); border: 1.5px solid rgba(110, 231, 249, 0.45); color: #e0f2fe; padding: 6px 14px; border-radius: 999px; font: 700 12px 'Chakra Petch', sans-serif; cursor: pointer; text-transform: uppercase; transition: all 0.15s ease; }
+    .mode-pill.active { background: rgba(198, 243, 107, 0.18); border-color: #c6f36b; color: #c6f36b; box-shadow: 0 0 12px rgba(198, 243, 107, 0.25); }
+    .tee-setup-wrap { margin: 10px 0 8px; text-align: left; }
+    .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .setup-box { background: rgba(12, 23, 38, 0.86); border: 1px solid rgba(110, 231, 249, 0.28); border-radius: 10px; padding: 8px 10px; }
+    .setup-label { display: block; font: 800 10px 'Chakra Petch', sans-serif; color: #6ee7f9; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; text-align: center; }
+    .radio-pill-group { display: flex; background: rgba(6, 13, 24, 0.9); border-radius: 8px; padding: 3px; border: 1px solid rgba(255, 255, 255, 0.12); gap: 3px; }
+    .radio-pill-group label { flex: 1; text-align: center; cursor: pointer; position: relative; }
+    .radio-pill-group input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+    .radio-pill-group span { display: block; padding: 6px 8px; border-radius: 6px; font: 700 12px 'Chakra Petch', sans-serif; color: #94a3b8; text-transform: uppercase; transition: all 0.16s ease; }
+    .radio-pill-group input[type="radio"]:checked + span { background: linear-gradient(180deg, rgba(198, 243, 107, 0.24), rgba(163, 230, 53, 0.14)); color: #c6f36b; border: 1px solid rgba(198, 243, 107, 0.65); box-shadow: 0 2px 8px rgba(198, 243, 107, 0.18); }
+    .course-carousel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding: 0 2px; }
+    .course-carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 4px 2px 10px; scrollbar-width: thin; scrollbar-color: #6ee7f9 rgba(15, 23, 42, 0.6); -webkit-overflow-scrolling: touch; }
+    .course-carousel::-webkit-scrollbar { height: 6px; }
+    .course-carousel::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 999px; }
+    .course-carousel::-webkit-scrollbar-thumb { background: rgba(110, 231, 249, 0.55); border-radius: 999px; }
+    .course-card { flex: 0 0 218px; scroll-snap-align: center; background: linear-gradient(160deg, rgba(15, 31, 48, 0.94), rgba(8, 17, 29, 0.96)); border: 1.5px solid rgba(110, 231, 249, 0.28); border-radius: 12px; padding: 10px 12px; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; text-align: left; }
+    .course-card:hover { transform: translateY(-2px); border-color: rgba(110, 231, 249, 0.7); }
+    .course-card.selected { border-color: #c6f36b; background: linear-gradient(160deg, rgba(26, 52, 42, 0.95), rgba(10, 24, 29, 0.98)); box-shadow: 0 0 16px rgba(198, 243, 107, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+    .course-card-top { display: flex; justify-content: space-between; align-items: center; font: 800 10px 'Chakra Petch', sans-serif; color: #6ee7f9; letter-spacing: 0.08em; margin-bottom: 3px; }
+    .course-card.selected .course-card-top { color: #c6f36b; }
+    .course-card-title { font: 900 15px 'Chakra Petch', sans-serif; color: #f8fafc; margin-bottom: 3px; letter-spacing: 0.03em; }
+    .course-card-meta { font-size: 11px; color: #cbd5e1; font-weight: 700; margin-bottom: 4px; }
+    .course-card-tag { font-size: 10px; color: #94a3b8; line-height: 1.3; }
+    @media (max-width: 540px) {
+      .setup-grid { grid-template-columns: 1fr; gap: 6px; }
+      .course-card { flex: 0 0 192px; padding: 8px 10px; }
+    }
+    @media (pointer:coarse),(max-width:800px),(max-height:500px){
+      #shot-row { margin-bottom: 4px; gap: 4px; }
+      .shot-btn { min-height: 30px; font-size: 10px; padding: 2px 3px; }
+      #swipe-hint { bottom: calc(122px + env(safe-area-inset-bottom)) !important; }
+      #swing-panel { bottom: calc(126px + env(safe-area-inset-bottom)) !important; }
+      #hud-elev { font-size: 8px; }
+    }
+
   </style>
 </head>
 <body>
@@ -597,6 +639,7 @@
       <div class="glass-panel stat-pill">
         <span class="stat-label">To Pin</span>
         <span class="stat-value" id="hud-dist">365 YD</span>
+        <span id="hud-elev">LEVEL</span>
       </div>
       <div class="glass-panel stat-pill">
         <span class="stat-label">Lie</span>
@@ -615,7 +658,7 @@
       <button class="arcade-btn" id="btn-view" title="Change camera (C)">📷 Standard</button>
       <button class="arcade-btn" id="btn-menu" aria-label="Menu">☰</button>
       <div id="hud-menu">
-      <button class="arcade-btn" id="btn-handedness" title="Toggle Right / Left Handed Golfer">RH Golfer</button>
+      <button class="arcade-btn" id="btn-mulligan" title="Replay last shot (1 per round in Casual mode)">Mulligan (1)</button>
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
@@ -632,7 +675,8 @@
     <div class="green-reader-main"><span id="green-break-arrow">↘</span><strong id="green-break-value">1.0%</strong></div>
     <div class="green-reader-note" id="green-break-note">DOWNHILL BREAK</div>
   </section>
-\n  <!-- Minimap -->
+
+  <!-- Minimap -->
   <div class="glass-panel" id="minimap-container">
     <div style="font-size:10px; font-weight:800; color:#7dd3fc; text-align:center; margin-bottom:4px; letter-spacing:0.08em;" id="hole-title-mini">HOLE 1: SUNSET RIDGE</div>
     <canvas id="minimap-canvas" width="166" height="220"></canvas>
@@ -689,8 +733,35 @@
     <div class="glass-panel gold-border modal-card">
       <div class="game-title">TURBO TURF: ARCADE LINKS</div>
       <div class="subtitle" id="modal-subtitle">9-HOLE CHAMPIONSHIP · PAR 35</div>
-      <div id="modal-desc" style="color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:10px;">
+      <div id="modal-desc" style="color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:8px;">
         Pull back with your mouse to charge power, then snap forward straight up the track to launch! Watch the wind and green slope grids.
+      </div>
+      <div class="tee-setup-wrap" id="tee-setup-wrap">
+        <div class="setup-grid">
+          <div class="setup-box">
+            <span class="setup-label">Golfer</span>
+            <div class="radio-pill-group" role="radiogroup" aria-label="Golfer">
+              <label><input type="radio" name="golfer-gender" value="MALE" checked><span>Male</span></label>
+              <label><input type="radio" name="golfer-gender" value="FEMALE"><span>Female</span></label>
+            </div>
+          </div>
+          <div class="setup-box">
+            <span class="setup-label">Handedness</span>
+            <div class="radio-pill-group" role="radiogroup" aria-label="Handedness">
+              <label><input type="radio" name="golfer-hand" value="RIGHT" checked><span>Right</span></label>
+              <label><input type="radio" name="golfer-hand" value="LEFT"><span>Left</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="course-carousel-header">
+          <span class="setup-label" style="margin:0;">Slide to Select Course</span>
+          <span class="setup-label" id="selected-course-badge" style="margin:0; color:#c6f36b;">9-HOLE CHAMPIONSHIP</span>
+        </div>
+        <div class="course-carousel" id="course-carousel"></div>
+      </div>
+      <div class="mode-bar" id="mode-bar">
+        <button class="mode-pill active" id="mode-casual" type="button">Casual · 1 Mulligan</button>
+        <button class="mode-pill" id="mode-tourney" type="button">Tournament · No Mulligans</button>
       </div>
       <table class="score-table" id="scorecard-table">
         <thead>
@@ -698,13 +769,17 @@
             <th>HOLE</th>
             <th>NAME</th>
             <th>PAR</th>
+            <th>YARDS</th>
             <th>STROKES</th>
             <th>SCORE</th>
           </tr>
         </thead>
         <tbody id="scorecard-body"></tbody>
       </table>
-      <button class="primary-cta" id="modal-cta-btn">TEE OFF!</button>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="primary-cta" id="modal-cta-btn">TEE OFF!</button>
+        <button class="primary-cta" id="modal-resume-btn" style="display:none; background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%); border-color:#7dd3fc;">RESUME SAVED ROUND</button>
+      </div>
     </div>
   </div>
 
@@ -731,13 +806,13 @@
 
       // Calibrated on flat, windless 100% power shots so total distance matches stated yds
       CLUBS: [
-        { name: 'DRIVER',      short: 'DR',  targetYards: 260, launchSpeed: 64.5, loftDeg: 11.5, backspin: 12.0, bounce: 0.48, rollDrag: 0.992, isPutter: false },
-        { name: '3-WOOD',      short: '3W',  targetYards: 225, launchSpeed: 57.6, loftDeg: 14.5, backspin: 16.0, bounce: 0.44, rollDrag: 0.990, isPutter: false },
-        { name: '3-IRON',      short: '3I',  targetYards: 195, launchSpeed: 51.8, loftDeg: 18.0, backspin: 21.0, bounce: 0.38, rollDrag: 0.986, isPutter: false },
-        { name: '5-IRON',      short: '5I',  targetYards: 175, launchSpeed: 47.9, loftDeg: 22.0, backspin: 26.0, bounce: 0.34, rollDrag: 0.982, isPutter: false },
-        { name: '7-IRON',      short: '7I',  targetYards: 155, launchSpeed: 44.2, loftDeg: 27.0, backspin: 32.0, bounce: 0.28, rollDrag: 0.976, isPutter: false },
-        { name: '9-IRON',      short: '9I',  targetYards: 130, launchSpeed: 39.6, loftDeg: 33.0, backspin: 38.0, bounce: 0.22, rollDrag: 0.968, isPutter: false },
-        { name: 'PITCH WEDGE', short: 'PW',  targetYards: 105, launchSpeed: 35.2, loftDeg: 40.0, backspin: 44.0, bounce: 0.16, rollDrag: 0.955, isPutter: false },
+        { name: 'DRIVER',      short: 'DR',  targetYards: 260, launchSpeed: 96.9, loftDeg: 11.5, backspin: 12.0, bounce: 0.48, rollDrag: 0.992, isPutter: false },
+        { name: '3-WOOD',      short: '3W',  targetYards: 225, launchSpeed: 77.2, loftDeg: 14.5, backspin: 16.0, bounce: 0.44, rollDrag: 0.990, isPutter: false },
+        { name: '3-IRON',      short: '3I',  targetYards: 195, launchSpeed: 63.0, loftDeg: 18.0, backspin: 21.0, bounce: 0.38, rollDrag: 0.986, isPutter: false },
+        { name: '5-IRON',      short: '5I',  targetYards: 175, launchSpeed: 53.7, loftDeg: 22.0, backspin: 26.0, bounce: 0.34, rollDrag: 0.982, isPutter: false },
+        { name: '7-IRON',      short: '7I',  targetYards: 155, launchSpeed: 46.1, loftDeg: 27.0, backspin: 32.0, bounce: 0.28, rollDrag: 0.976, isPutter: false },
+        { name: '9-IRON',      short: '9I',  targetYards: 130, launchSpeed: 38.8, loftDeg: 33.0, backspin: 38.0, bounce: 0.22, rollDrag: 0.968, isPutter: false },
+        { name: 'PITCH WEDGE', short: 'PW',  targetYards: 105, launchSpeed: 32.9, loftDeg: 40.0, backspin: 44.0, bounce: 0.16, rollDrag: 0.955, isPutter: false },
         { name: 'SAND WEDGE',  short: 'SW',  targetYards: 75,  launchSpeed: 29.8, loftDeg: 48.0, backspin: 50.0, bounce: 0.12, rollDrag: 0.940, isPutter: false },
         { name: 'PUTTER',      short: 'PT',  targetYards: 35,  launchSpeed: 12.2, loftDeg: 2.0,  backspin: 0.0,  bounce: 0.05, rollDrag: 0.986, isPutter: true }
       ],
@@ -1046,6 +1121,44 @@
     addHole('LONG MEADOW', 5, 0, [[-35,250],[20,110],[30,-40],[-15,-140],[10,-245]], [[0,105,12,18],[52,-35,11,17],[-35,-150,10,14],[31,-243,10,12]], [[-68,0,28,45]], [-0.018,0.03]);
     addHole('STILLWATER', 3, 1, [[-20,90],[15,-70]], [[38,-68,9,12],[10,-95,12,8]], [[-8,8,75,40]], [-0.025,0.022]);
     addHole('HOMEWARD', 4, 0, [[0,200],[-30,60],[5,-60],[0,-185]], [[-45,55,11,18],[22,-55,11,15],[-24,-185,10,13],[23,-192,10,13]], [[52,-130,26,42]], [0.015,0.03]);
+
+    const COURSE_PACKS = [
+      {
+        id: 'championship-9',
+        name: 'CHAMPIONSHIP 9',
+        badge: 'FULL 9 HOLES',
+        tag: 'Complete 9-hole tour across ridge, lagoon & canyon',
+        indices: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+      },
+      {
+        id: 'sunset-front',
+        name: 'SUNSET LINKS',
+        badge: 'HOLES 1–3',
+        tag: 'Sunset Ridge, Lagoon Drop & Canyon Gauntlet',
+        indices: [0, 1, 2]
+      },
+      {
+        id: 'emerald-valley',
+        name: 'EMERALD VALLEY',
+        badge: 'HOLES 4–6',
+        tag: 'Pinewood Bend, Heron Pond & The Quarry',
+        indices: [3, 4, 5]
+      },
+      {
+        id: 'back-meadow',
+        name: 'MEADOW & WATER',
+        badge: 'HOLES 7–9',
+        tag: 'Long Meadow, Stillwater & Homeward finish',
+        indices: [6, 7, 8]
+      },
+      {
+        id: 'par3-challenge',
+        name: 'PAR-3 SHOOTOUT',
+        badge: '3 PAR-3s',
+        tag: 'Lagoon Drop, The Quarry & Stillwater island greens',
+        indices: [1, 5, 7]
+      }
+    ];
 
     function distToSegmentSq(px, pz, ax, az, bx, bz) {
       const vx = bx - ax;
@@ -1832,9 +1945,10 @@
       const gridMat = new THREE.LineBasicMaterial({
         color: 0xf8fafc,
         transparent: true,
-        opacity: 0.4
+        opacity: 0.0
       });
       const gridLines = new THREE.LineSegments(gridGeo, gridMat);
+      greenGridGroup.userData.gridMat = gridMat;
       greenGridGroup.add(gridLines);
       const arrows = [], len = Math.hypot(hole.greenTilt.gx, hole.greenTilt.gz);
       const dx = -hole.greenTilt.gx / len, dz = -hole.greenTilt.gz / len;
@@ -1848,7 +1962,9 @@
       }
       const arrowGeo = new THREE.BufferGeometry();
       arrowGeo.setAttribute('position', new THREE.Float32BufferAttribute(arrows, 3));
-      greenGridGroup.add(new THREE.LineSegments(arrowGeo, new THREE.LineBasicMaterial({ color: 0xffe066 })));
+      const arrowMat = new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.0 });
+      greenGridGroup.userData.arrowMat = arrowMat;
+      greenGridGroup.add(new THREE.LineSegments(arrowGeo, arrowMat));
       courseGroup.add(greenGridGroup);
 
       // 4. Cup & Flagstick at Pin
@@ -2231,7 +2347,7 @@
       collar.position.set(0, 0.56, 0.01);
       torso.add(collar);
 
-      // 4. Head + Hair/Back Cap + Visor + Sculpted Sunglasses + Ears
+      // 4. Head + Hair/Back Cap + Ponytail (Female) + Visor + Sculpted Sunglasses + Ears
       const headGroup = new THREE.Group();
       headGroup.position.set(0, 0.62, 0.02);
       torso.add(headGroup);
@@ -2247,13 +2363,37 @@
       skull.castShadow = true;
       headGroup.add(skull);
 
-      // Back/Side Hair Volume under Visor
-      const hairBack = new THREE.Mesh(
-        new THREE.SphereGeometry(0.158, 16, 14, 0, Math.PI * 2, Math.PI * 0.22, Math.PI * 0.55),
+      // Full Top, Crown, Side & Back Hair Coverage (no bald crown through visor)
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.163, 20, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
         hairMat
       );
-      hairBack.position.set(0, 0.135, -0.015);
+      hairCap.scale.set(0.97, 1.07, 1.04);
+      hairCap.position.set(0, 0.142, -0.012);
+      hairCap.castShadow = true;
+      headGroup.add(hairCap);
+
+      // Lower Nape & Sideburns Hair Volume
+      const hairBack = new THREE.Mesh(
+        new THREE.SphereGeometry(0.161, 18, 14, Math.PI * 0.55, Math.PI * 1.9, Math.PI * 0.28, Math.PI * 0.48),
+        hairMat
+      );
+      hairBack.scale.set(0.97, 1.04, 1.04);
+      hairBack.position.set(0, 0.132, -0.018);
+      hairBack.castShadow = true;
       headGroup.add(hairBack);
+
+      // Ponytail for Female Golfer
+      const ponytail = new THREE.Group();
+      ponytail.position.set(0, 0.15, -0.155);
+      const ponyBase = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), hairMat);
+      const ponyTailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.26, 12), hairMat);
+      ponyTailMesh.position.set(0, -0.11, -0.045);
+      ponyTailMesh.rotation.x = -2.75;
+      ponyTailMesh.castShadow = true;
+      ponytail.add(ponyBase, ponyTailMesh);
+      ponytail.visible = false;
+      headGroup.add(ponytail);
 
       // Ears
       const earGeo = new THREE.SphereGeometry(0.032, 10, 10);
@@ -2378,6 +2518,35 @@
 
       scene.add(root);
 
+      function applyAppearance(gender) {
+        const isFemale = gender === 'FEMALE';
+        ponytail.visible = isFemale;
+        if (isFemale) {
+          shirtMat.color.setHex(0xbe185d);
+          shoeAccentMat.color.setHex(0xbe185d);
+          pantsMat.color.setHex(0xf1f5f9);
+          chestMesh.scale.set(1.06, 1.0, 0.80);
+          chestStripe.scale.set(1.07, 1.0, 0.81);
+          hipMesh.scale.set(1.26, 1.0, 0.90);
+          leftShoulder.position.x = -0.235;
+          rightShoulder.position.x = 0.235;
+          root.scale.set(0.95, 0.96, 0.95);
+        } else {
+          shirtMat.color.setHex(0x1c3554);
+          shoeAccentMat.color.setHex(0x1c3554);
+          pantsMat.color.setHex(0xc9c1b2);
+          chestMesh.scale.set(1.24, 1.0, 0.84);
+          chestStripe.scale.set(1.25, 1.0, 0.85);
+          hipMesh.scale.set(1.24, 1.0, 0.88);
+          leftShoulder.position.x = -0.265;
+          rightShoulder.position.x = 0.265;
+          root.scale.set(1.0, 1.0, 1.0);
+        }
+        shirtMat.color.convertSRGBToLinear();
+        shoeAccentMat.color.convertSRGBToLinear();
+        pantsMat.color.convertSRGBToLinear();
+      }
+
       return {
         root,
         pelvis,
@@ -2390,6 +2559,7 @@
         clubGroup,
         driverHead: driverGroup,
         putterHead,
+        applyAppearance,
         followThroughTimer: 0
       };
     }
@@ -2508,7 +2678,10 @@
       stroke: 1,
       scores: Array(COURSES.length).fill(null),
       clubIndex: 0,
+      gender: 'MALE',      // 'MALE' | 'FEMALE'
       handedness: 'RIGHT', // 'RIGHT' | 'LEFT'
+      coursePackIndex: 0,
+      activeHoleIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8],
       aimYaw: 0,        // Radians; 0 = -Z (North), PI/2 = -X (West)
       cameraOrbitYaw: 0,
       cameraOrbitPitch: 0.24,
@@ -2524,6 +2697,10 @@
       slow: 0,
       practice: null,
       shotStartPos: new THREE.Vector3(),
+      firstBouncePos: null,
+      mulliganBackup: null,
+      mulligansLeft: 1,
+      tournamentMode: false,
       shotTimer: 0,
       physicsAcc: 0,
       keys: {}
@@ -2622,9 +2799,113 @@
       state.cameraOrbitYaw = 0;
     }
 
+    const ROUND_SAVE_KEY = 'turboTurfActiveRound_v1';
+    function clearSavedRound() {
+      try { localStorage.removeItem(ROUND_SAVE_KEY); } catch {}
+    }
+    function getRoundPos() {
+      const p = state.activeHoleIndices.indexOf(state.holeIndex);
+      return p >= 0 ? p : 0;
+    }
+
+    function saveRoundState() {
+      if (state.practice || state.phase === 'TITLE' || state.phase === 'ROUND_END') return;
+      try {
+        localStorage.setItem(ROUND_SAVE_KEY, JSON.stringify({
+          holeIndex: state.holeIndex,
+          activeHoleIndices: state.activeHoleIndices,
+          coursePackIndex: state.coursePackIndex,
+          gender: state.gender,
+          handedness: state.handedness,
+          stroke: state.stroke,
+          scores: state.scores,
+          lie: state.lie,
+          ballPos: { x: state.ballPos.x, y: state.ballPos.y, z: state.ballPos.z },
+          windSpeed: state.windSpeed,
+          windDir: state.windDir,
+          mulligansLeft: state.mulligansLeft,
+          tournamentMode: state.tournamentMode,
+          phase: state.phase === 'HOLE_OUT' ? 'HOLE_OUT' : 'AIMING'
+        }));
+      } catch {}
+    }
+    function loadSavedRoundData() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ROUND_SAVE_KEY) || 'null');
+        if (!raw || !Array.isArray(raw.scores) || !Array.isArray(raw.activeHoleIndices) || !raw.activeHoleIndices.length) return null;
+        if (typeof raw.holeIndex !== 'number' || !raw.activeHoleIndices.includes(raw.holeIndex)) return null;
+        return raw;
+      } catch { return null; }
+    }
+    function resumeSavedRound(saved) {
+      state.practice = null;
+      document.getElementById('btn-practice').textContent = 'Practice putting';
+      state.activeHoleIndices = saved.activeHoleIndices.slice();
+      state.coursePackIndex = typeof saved.coursePackIndex === 'number' ? saved.coursePackIndex : 0;
+      state.gender = saved.gender === 'FEMALE' ? 'FEMALE' : 'MALE';
+      state.handedness = saved.handedness === 'LEFT' ? 'LEFT' : 'RIGHT';
+      golfer.applyAppearance(state.gender);
+      state.holeIndex = saved.holeIndex;
+      state.scores = saved.scores.slice();
+      state.tournamentMode = !!saved.tournamentMode;
+      state.mulligansLeft = typeof saved.mulligansLeft === 'number' ? saved.mulligansLeft : (state.tournamentMode ? 0 : 1);
+      state.mulliganBackup = null;
+
+      buildCourseVisuals(state.holeIndex);
+      linearizeColors();
+      state.windSpeed = saved.windSpeed || 6;
+      state.windDir = saved.windDir || 0;
+
+      const rPos = getRoundPos();
+      if (saved.phase === 'HOLE_OUT') {
+        if (rPos < state.activeHoleIndices.length - 1) {
+          loadHole(state.activeHoleIndices[rPos + 1]);
+        } else {
+          state.phase = 'ROUND_END';
+          openScorecardModal(true);
+        }
+        return;
+      }
+
+      state.stroke = saved.stroke || 1;
+      state.lie = saved.lie || 'TEE';
+      state.ballPos.set(saved.ballPos.x, saved.ballPos.y, saved.ballPos.z);
+      state.ballVel.set(0, 0, 0);
+      state.lastSafePos.copy(state.ballPos);
+      state.shotStartPos.copy(state.ballPos);
+      ballMesh.position.copy(state.ballPos);
+
+      aimAtPin();
+      autoSelectClub();
+      state.phase = 'AIMING';
+      updateHUD();
+      resetSwingMeterUI();
+      showCallout('ROUND RESUMED', `HOLE ${rPos + 1} • STROKE ${state.stroke}`);
+    }
+
+    function useMulligan() {
+      if (state.phase !== 'AIMING' || state.practice || !state.mulliganBackup || state.mulligansLeft <= 0) return;
+      const b = state.mulliganBackup;
+      state.mulligansLeft -= 1;
+      state.mulliganBackup = null;
+      state.ballPos.copy(b.pos);
+      state.ballVel.set(0, 0, 0);
+      ballMesh.position.copy(state.ballPos);
+      state.stroke = b.stroke;
+      state.lie = b.lie;
+      state.aimYaw = b.aimYaw;
+      state.clubIndex = b.clubIndex;
+      aimKey = '';
+      updateHUD();
+      resetSwingMeterUI();
+      saveRoundState();
+      showCallout('MULLIGAN!', 'SHOT REPLAYED · NO PENALTY');
+    }
+
     function loadHole(idx) {
       state.holeIndex = idx;
       state.stroke = 1;
+      state.mulliganBackup = null;
       const hole = COURSES[idx];
       buildCourseVisuals(idx);
       linearizeColors();
@@ -2641,9 +2922,15 @@
       autoSelectClub();
       state.phase = 'FLYOVER';
       state.flyStart = performance.now();
-      showCallout(hole.name, `PAR ${hole.par} • CLICK TO SKIP`);
+      const holeYds = Math.round(hole.spine.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - hole.spine[i].x, b.z - hole.spine[i].z), 0));
+      const hazardBits = [];
+      if (hole.waterZones.length) hazardBits.push('WATER');
+      if (hole.bunkers.length) hazardBits.push(`${hole.bunkers.length} BUNKERS`);
+      const hazStr = hazardBits.length ? ` • ${hazardBits.join(' & ')}` : '';
+      showCallout(`HOLE ${idx + 1}: ${hole.name}`, `PAR ${hole.par} • ${holeYds} YD${hazStr} • TAP TO SKIP`);
       updateHUD();
       resetSwingMeterUI();
+      saveRoundState();
     }
 
     function placePractice() {
@@ -2662,23 +2949,26 @@
 
     function togglePractice() {
       const btn = document.getElementById('btn-practice');
-      if (state.phase !== 'AIMING') return;
-      if (state.practice) {
+      if (state.practice && (state.phase === 'AIMING' || state.phase === 'HOLE_OUT')) {
         const k = state.practice;
         state.practice = null;
         btn.textContent = 'Practice putting';
         state.ballPos.copy(k.pos);
+        state.ballVel.set(0, 0, 0);
         ballMesh.position.copy(k.pos);
         state.stroke = k.stroke;
         state.lie = k.lie;
+        state.phase = 'AIMING';
         aimAtPin();
         autoSelectClub();
         updateHUD();
-      } else {
-        state.practice = { pos: state.ballPos.clone(), stroke: state.stroke, lie: state.lie, made: 0 };
-        btn.textContent = 'Back to round';
-        placePractice();
+        resetSwingMeterUI();
+        return;
       }
+      if (state.phase !== 'AIMING') return;
+      state.practice = { pos: state.ballPos.clone(), stroke: state.stroke, lie: state.lie, made: 0 };
+      btn.textContent = 'Back to round';
+      placePractice();
     }
 
     function bestScore() {
@@ -2686,10 +2976,16 @@
     }
 
     function resetRound() {
+      clearSavedRound();
       state.practice = null;
+      state.mulliganBackup = null;
+      state.mulligansLeft = state.tournamentMode ? 0 : 1;
+      const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
+      state.activeHoleIndices = pack.indices.slice();
+      golfer.applyAppearance(state.gender);
       document.getElementById('btn-practice').textContent = 'Practice putting';
-      state.scores = Array(COURSES.length).fill(null);
-      loadHole(0);
+      state.scores = Array(state.activeHoleIndices.length).fill(null);
+      loadHole(state.activeHoleIndices[0]);
     }
 
     /**
@@ -2937,7 +3233,17 @@
       // 7. Launch Ball!
       const club = CONFIG.CLUBS[state.clubIndex];
       const lieProps = CONFIG.SURFACES[state.lie];
+      if (!state.practice && !state.tournamentMode && state.mulligansLeft > 0) {
+        state.mulliganBackup = {
+          pos: state.ballPos.clone(),
+          stroke: state.stroke,
+          lie: state.lie,
+          aimYaw: state.aimYaw,
+          clubIndex: state.clubIndex
+        };
+      }
       state.shotStartPos.copy(state.ballPos);
+      state.firstBouncePos = null;
       state.lastSafePos.copy(state.ballPos);
       state.lastDry.copy(state.ballPos);
       state.slow = 0;
@@ -3008,7 +3314,7 @@
 
     // Tune each club so a full, windless shot on flat ground travels its labelled distance
     function calibrateClubs() {
-      const cacheKey = 'turboTurfClubCal_v4';
+      const cacheKey = 'turboTurfClubCal_v4_calfix';
       try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
         if (Array.isArray(cached) && cached.length === CONFIG.CLUBS.length && cached.every(v => typeof v === 'number' && v > 0)) {
@@ -3024,9 +3330,9 @@
         FLAT = club.isPutter ? 'GREEN' : 'FAIRWAY';
         state.lie = FLAT;
         state.ballPos.set(0, CONFIG.WORLD.BALL_RADIUS, 0);
-        let lo = 4, hi = 140;
+        let lo = 4, hi = 240;
         let best = 0, bestErr = Infinity;
-        for (let k = 0; k < 14; k++) {
+        for (let k = 0; k < 20; k++) {
           club.launchSpeed = (lo + hi) / 2;
           const e = simulateShot(i, 0).end, d = Math.hypot(e.x, e.z);
           const err = Math.abs(d - club.targetYards);
@@ -3088,7 +3394,7 @@
             vel.x += rightX * sideAccel * dt;
             vel.z += rightZ * sideAccel * dt;
 
-            const liftAccel = Math.min(4.8, state.ballSpin.backspin * horizSpeed * CONFIG.PHYSICS.MAGNUS_LIFT);
+            const liftAccel = Math.min(12.0, state.ballSpin.backspin * horizSpeed * CONFIG.PHYSICS.MAGNUS_LIFT);
             vel.y += liftAccel * dt;
           }
         }
@@ -3243,7 +3549,11 @@
             state.ballSpin.sidespin *= 0.72;
           }
 
-          if (!state.landed) { state.landed = true; applyLandingSpin(club, newTd.surface, vel); }
+          if (!state.landed) {
+            state.landed = true;
+            if (!SIM) state.firstBouncePos = pos.clone();
+            applyLandingSpin(club, newTd.surface, vel);
+          }
 
           if (!SIM) sfx.playBounce(impactVelY, newTd.surface);
           if (SIM) {
@@ -3312,13 +3622,20 @@
         state.phase = 'AIMING';
 
         const shotDistYds = Math.round(Math.hypot(pos.x - state.shotStartPos.x, pos.z - state.shotStartPos.z));
+        const carryYds = state.firstBouncePos
+          ? Math.round(Math.hypot(state.firstBouncePos.x - state.shotStartPos.x, state.firstBouncePos.z - state.shotStartPos.z))
+          : shotDistYds;
         if (shotDistYds > 8) {
-          showCallout(`${shotDistYds} YARDS`, `BALL ON ${state.lie}`);
+          const carryInfo = (!club.isPutter && Math.abs(shotDistYds - carryYds) >= 3)
+            ? ` (${carryYds} CARRY)`
+            : '';
+          showCallout(`${shotDistYds} YARDS`, `ON ${state.lie}${carryInfo}`);
         }
 
         aimAtPin();
         autoSelectClub();
         updateHUD();
+        saveRoundState();
       }
     }
 
@@ -3350,6 +3667,7 @@
       aimAtPin();
       autoSelectClub();
       updateHUD();
+      saveRoundState();
     }
 
     function handleHoleOut() {
@@ -3368,8 +3686,9 @@
         return;
       }
 
+      const rPos = getRoundPos();
       const finalStrokes = state.stroke;
-      state.scores[state.holeIndex] = finalStrokes;
+      state.scores[rPos] = finalStrokes;
       const diff = finalStrokes - hole.par;
 
       let term = 'PAR!';
@@ -3382,12 +3701,15 @@
       else if (diff === 2) term = 'DOUBLE BOGEY';
       else term = `+${diff}`;
 
-      showCallout(term, `HOLE ${state.holeIndex + 1} COMPLETE IN ${finalStrokes}`);
+      showCallout(term, `HOLE ${rPos + 1} COMPLETE IN ${finalStrokes}`);
       state.phase = 'HOLE_OUT';
       updateHUD();
+      const isLastHole = rPos >= state.activeHoleIndices.length - 1;
+      if (isLastHole) clearSavedRound();
+      else saveRoundState();
 
       setTimeout(() => {
-        if (state.holeIndex < COURSES.length - 1) {
+        if (!isLastHole) {
           openScorecardModal(false);
         } else {
           state.phase = 'ROUND_END';
@@ -3559,7 +3881,15 @@
       sCtx.lineTo(w - 22, topY);
       sCtx.stroke();
 
-      // 100% Power Line (Bottom)
+      // Perfect Shot Sweet-Spot Gate on Strike Line
+      const gateW = Math.max(8, CONFIG.SWING.DEADZONE_PX * 1.35);
+      sCtx.fillStyle = 'rgba(198, 243, 107, 0.35)';
+      sCtx.fillRect(cx - gateW, topY - 4, gateW * 2, 8);
+      sCtx.strokeStyle = '#c6f36b';
+      sCtx.lineWidth = 2;
+      sCtx.strokeRect(cx - gateW, topY - 4, gateW * 2, 8);
+
+      // 100% Power Line (Bottom) + Sweet-Spot Apex Ring
       sCtx.strokeStyle = '#facc15';
       sCtx.lineWidth = 2;
       sCtx.setLineDash([4, 4]);
@@ -3568,6 +3898,13 @@
       sCtx.lineTo(w - 26, botY);
       sCtx.stroke();
       sCtx.setLineDash([]);
+
+      const inSweetPower = swingTracker.active && Math.abs(swingTracker.maxPullPx - CONFIG.SWING.BACKSWING_100_PX) <= 14;
+      sCtx.strokeStyle = inSweetPower ? '#c6f36b' : 'rgba(250, 204, 21, 0.55)';
+      sCtx.lineWidth = inSweetPower ? 2.5 : 1.5;
+      sCtx.beginPath();
+      sCtx.arc(cx, botY, inSweetPower ? 9 : 6, 0, Math.PI * 2);
+      sCtx.stroke();
 
       // Labels
       sCtx.fillStyle = '#6ee7b7';
@@ -3622,6 +3959,43 @@
      */
     const miniCanvas = document.getElementById('minimap-canvas');
     const mCtx = miniCanvas.getContext('2d');
+
+    function getMinimapBounds(hole) {
+      const minZ = Math.min(hole.pin.z, hole.tee.z) - 45;
+      const maxZ = Math.max(hole.pin.z, hole.tee.z) + 45;
+      return { minZ, maxZ, spanZ: maxZ - minZ, spanX: 180 };
+    }
+
+    function aimFromMinimapPointer(e) {
+      if (state.phase !== 'AIMING') return;
+      const rect = miniCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const hole = COURSES[state.holeIndex];
+      const { minZ, spanZ, spanX } = getMinimapBounds(hole);
+      const wx = (nx - 0.5) * spanX;
+      const wz = minZ + ny * spanZ;
+      const dx = wx - state.ballPos.x;
+      const dz = wz - state.ballPos.z;
+      if (Math.hypot(dx, dz) > 1.5) {
+        state.aimYaw = Math.atan2(-dx, -dz);
+        state.cameraOrbitYaw = 0;
+        aimKey = '';
+        updateHUD();
+      }
+    }
+
+    miniCanvas.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      aimFromMinimapPointer(e);
+    });
+    miniCanvas.addEventListener('pointermove', e => {
+      if (e.buttons > 0) {
+        e.stopPropagation();
+        aimFromMinimapPointer(e);
+      }
+    });
 
     function renderMinimap() {
       const w = miniCanvas.width;
@@ -3723,14 +4097,40 @@
       const club = CONFIG.CLUBS[state.clubIndex];
       const distYards = Math.hypot(hole.pin.x - state.ballPos.x, hole.pin.z - state.ballPos.z);
 
-      document.getElementById('hud-hole').textContent = `${state.holeIndex + 1} / ${COURSES.length}`;
+      document.getElementById('hud-hole').textContent = `${getRoundPos() + 1} / ${state.activeHoleIndices.length}`;
       document.getElementById('hud-par').textContent = hole.par;
       document.getElementById('hud-stroke').textContent = state.stroke;
 
+      const pinH = getTerrainData(hole.pin.x, hole.pin.z, state.holeIndex).height;
+      const elevYds = pinH - (state.ballPos.y - CONFIG.WORLD.BALL_RADIUS);
+      const elevFt = Math.round(elevYds * 3);
+      const aimRad = state.aimYaw;
+      const windAlongAim = Math.sin(state.windDir - aimRad) * state.windSpeed;
+      const windYds = -windAlongAim * 0.65;
+      const playsLikeYds = Math.max(1, Math.round(distYards + elevYds + windYds));
+      const elevEl = document.getElementById('hud-elev');
+
       if (distYards < 15) {
         document.getElementById('hud-dist').textContent = `${Math.round(distYards * 3)} FT`;
+        const elevIn = Math.round(elevYds * 36);
+        elevEl.textContent = Math.abs(elevIn) < 2 ? 'LEVEL' : (elevIn > 0 ? `↑ ${elevIn} IN` : `↓ ${Math.abs(elevIn)} IN`);
       } else {
         document.getElementById('hud-dist').textContent = `${Math.round(distYards)} YD`;
+        elevEl.textContent = Math.abs(elevFt) < 3
+          ? 'LEVEL'
+          : `${elevFt > 0 ? '↑' : '↓'}${Math.abs(elevFt)}FT · PLAYS ${playsLikeYds}`;
+      }
+
+      const pracBtn = document.getElementById('btn-practice');
+      pracBtn.disabled = !(state.phase === 'AIMING' || (state.practice && state.phase === 'HOLE_OUT'));
+
+      const mulBtn = document.getElementById('btn-mulligan');
+      if (state.tournamentMode) {
+        mulBtn.textContent = 'Tourney Mode';
+        mulBtn.disabled = true;
+      } else {
+        mulBtn.textContent = `Mulligan (${state.mulligansLeft})`;
+        mulBtn.disabled = !(state.phase === 'AIMING' && !state.practice && state.mulliganBackup && state.mulligansLeft > 0);
       }
 
       const lieEl = document.getElementById('hud-lie');
@@ -3775,20 +4175,74 @@
       const tbody = document.getElementById('scorecard-body');
       const cta = document.getElementById('modal-cta-btn');
       const desc = document.getElementById('modal-desc');
+      const setupWrap = document.getElementById('tee-setup-wrap');
+      const carousel = document.getElementById('course-carousel');
 
+      const yards = c => Math.round(c.spine.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - c.spine[i].x, b.z - c.spine[i].z), 0));
+      const isSetupScreen = (state.phase === 'TITLE' || isRoundOver);
+      setupWrap.style.display = isSetupScreen ? 'block' : 'none';
+
+      if (isSetupScreen) {
+        // Sync Gender & Handedness radio buttons
+        document.querySelectorAll('input[name="golfer-gender"]').forEach(r => {
+          r.checked = (r.value === state.gender);
+          r.onchange = () => {
+            if (r.checked) {
+              state.gender = r.value;
+              golfer.applyAppearance(state.gender);
+            }
+          };
+        });
+        document.querySelectorAll('input[name="golfer-hand"]').forEach(r => {
+          r.checked = (r.value === state.handedness);
+          r.onchange = () => {
+            if (r.checked) {
+              state.handedness = r.value;
+              updateGolferCharacter(0);
+            }
+          };
+        });
+
+        // Build horizontal slide-scroll course selector
+        carousel.innerHTML = '';
+        COURSE_PACKS.forEach((pack, pIdx) => {
+          const packPar = pack.indices.reduce((s, hi) => s + COURSES[hi].par, 0);
+          const packYds = pack.indices.reduce((s, hi) => s + yards(COURSES[hi]), 0);
+          const card = document.createElement('div');
+          card.className = 'course-card' + (pIdx === state.coursePackIndex ? ' selected' : '');
+          card.innerHTML = `
+            <div class="course-card-top"><span>${pack.badge}</span><span>PAR ${packPar}</span></div>
+            <div class="course-card-title">${pack.name}</div>
+            <div class="course-card-meta">${pack.indices.length} Holes · ${packYds} YDS</div>
+            <div class="course-card-tag">${pack.tag}</div>
+          `;
+          card.onclick = () => {
+            state.coursePackIndex = pIdx;
+            state.activeHoleIndices = pack.indices.slice();
+            state.scores = Array(state.activeHoleIndices.length).fill(null);
+            card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            openScorecardModal(isRoundOver);
+          };
+          carousel.appendChild(card);
+        });
+        const activePack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
+        document.getElementById('selected-course-badge').textContent = `${activePack.name} (${activePack.indices.length}H)`;
+      }
+
+      const activeHoles = state.activeHoleIndices.map(hi => COURSES[hi]);
       tbody.innerHTML = '';
       let totalPar = 0;
       let totalStrokes = 0;
       let playedCount = 0;
 
-      COURSES.forEach((c, idx) => {
+      activeHoles.forEach((c, idx) => {
         totalPar += c.par;
         const s = state.scores[idx];
-        if (s !== null) {
+        if (s !== null && s !== undefined) {
           totalStrokes += s;
           playedCount++;
         }
-        const diff = s !== null ? s - c.par : null;
+        const diff = (s !== null && s !== undefined) ? s - c.par : null;
         const diffStr = diff === null ? '-' : (diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : `${diff}`));
 
         const tr = document.createElement('tr');
@@ -3796,13 +4250,14 @@
           <td>${idx + 1}</td>
           <td>${c.name}</td>
           <td>${c.par}</td>
-          <td>${s !== null ? s : '-'}</td>
+          <td>${yards(c)}</td>
+          <td>${(s !== null && s !== undefined) ? s : '-'}</td>
           <td>${diffStr}</td>
         `;
         tbody.appendChild(tr);
       });
 
-      const playedPar = COURSES.reduce((acc, c, idx) => acc + (state.scores[idx] !== null ? c.par : 0), 0);
+      const playedPar = activeHoles.reduce((acc, c, idx) => acc + ((state.scores[idx] !== null && state.scores[idx] !== undefined) ? c.par : 0), 0);
       const totalDiff = totalStrokes - playedPar;
       const totalDiffStr = playedCount === 0 ? '-' : (totalDiff === 0 ? 'EVEN' : (totalDiff > 0 ? `+${totalDiff}` : `${totalDiff}`));
 
@@ -3811,26 +4266,55 @@
       totalTr.innerHTML = `
         <td colspan="2">TOTAL</td>
         <td>${totalPar}</td>
+        <td>${activeHoles.reduce((sum, c) => sum + yards(c), 0)}</td>
         <td>${playedCount > 0 ? totalStrokes : '-'}</td>
         <td>${totalDiffStr}</td>
       `;
       tbody.appendChild(totalTr);
 
+      const modeBar = document.getElementById('mode-bar');
+      const resumeBtn = document.getElementById('modal-resume-btn');
+      const casualPill = document.getElementById('mode-casual');
+      const tourneyPill = document.getElementById('mode-tourney');
+      const syncModePills = () => {
+        casualPill.classList.toggle('active', !state.tournamentMode);
+        tourneyPill.classList.toggle('active', state.tournamentMode);
+      };
+      casualPill.onclick = () => { state.tournamentMode = false; syncModePills(); };
+      tourneyPill.onclick = () => { state.tournamentMode = true; syncModePills(); };
+      syncModePills();
+
+      modeBar.style.display = isSetupScreen ? 'flex' : 'none';
+      resumeBtn.style.display = 'none';
+
+      const rPos = getRoundPos();
+      const activePack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
+
       if (state.phase === 'TITLE') {
         desc.style.display = 'block';
         cta.textContent = 'TEE OFF!';
         cta.onclick = () => {
-          // Fullscreen must be requested directly from a tap or click
           const root = document.documentElement;
           const goFull = root.requestFullscreen || root.webkitRequestFullscreen;
           if (goFull) { try { const p = goFull.call(root); if (p) p.catch(() => {}); } catch {} }
           overlay.classList.add('hidden');
           sfx.init();
-          loadHole(0);
+          resetRound();
         };
+        const saved = loadSavedRoundData();
+        if (saved) {
+          const savedPos = saved.activeHoleIndices.indexOf(saved.holeIndex);
+          resumeBtn.style.display = 'inline-block';
+          resumeBtn.textContent = `RESUME HOLE ${savedPos + 1}`;
+          resumeBtn.onclick = () => {
+            overlay.classList.add('hidden');
+            sfx.init();
+            resumeSavedRound(saved);
+          };
+        }
       } else if (isRoundOver) {
         desc.style.display = 'block';
-        desc.textContent = `CHAMPIONSHIP COMPLETE! Final Score: ${totalStrokes} (${totalDiffStr})`;
+        desc.textContent = `${activePack.name} COMPLETE! Final Score: ${totalStrokes} (${totalDiffStr})`;
         cta.textContent = 'PLAY AGAIN';
         cta.onclick = () => {
           overlay.classList.add('hidden');
@@ -3838,10 +4322,10 @@
         };
       } else if (state.phase === 'HOLE_OUT') {
         desc.style.display = 'none';
-        cta.textContent = `NEXT HOLE (${state.holeIndex + 2} / ${COURSES.length})`;
+        cta.textContent = `NEXT HOLE (${rPos + 2} / ${state.activeHoleIndices.length})`;
         cta.onclick = () => {
           overlay.classList.add('hidden');
-          loadHole(state.holeIndex + 1);
+          loadHole(state.activeHoleIndices[rPos + 1]);
         };
       } else {
         desc.style.display = 'none';
@@ -3849,11 +4333,11 @@
         cta.onclick = () => overlay.classList.add('hidden');
       }
 
-      if (isRoundOver && state.scores.every(v => v !== null)) {
+      if (isRoundOver && state.activeHoleIndices.length === COURSES.length && state.scores.every(v => v !== null)) {
         try { localStorage.setItem('turboTurfBest9', Math.min(totalStrokes, bestScore() || Infinity)); } catch {}
       }
       document.getElementById('modal-subtitle').textContent =
-        `9-HOLE CHAMPIONSHIP · PAR ${totalPar}` + (bestScore() ? ` · BEST ${bestScore()}` : '');
+        `${activePack.name} · PAR ${totalPar}` + (bestScore() ? ` · BEST ${bestScore()}` : '');
 
       overlay.classList.remove('hidden');
     }
@@ -3869,12 +4353,6 @@
       if (state.phase !== 'AIMING') return;
       state.clubIndex = (state.clubIndex - 1 + CONFIG.CLUBS.length) % CONFIG.CLUBS.length;
       updateHUD();
-    });
-
-    document.getElementById('btn-handedness').addEventListener('click', () => {
-      state.handedness = state.handedness === 'RIGHT' ? 'LEFT' : 'RIGHT';
-      document.getElementById('btn-handedness').textContent = state.handedness === 'RIGHT' ? 'RH Golfer' : 'LH Golfer';
-      updateGolferCharacter(0);
     });
 
     document.getElementById('btn-scorecard').addEventListener('click', () => {
@@ -3906,6 +4384,7 @@
       resetRound();
     });
 
+    document.getElementById('btn-mulligan').addEventListener('click', e => { e.currentTarget.blur(); useMulligan(); });
     document.getElementById('btn-practice').addEventListener('click', e => { e.target.blur(); togglePractice(); });
 
     const topHud = document.getElementById('top-hud');
@@ -3928,6 +4407,9 @@
 
       if (e.code === 'KeyC') {
         setView((state.view + 1) % VIEWS.length);
+      }
+      if (e.code === 'KeyZ' && !e.repeat) {
+        useMulligan();
       }
       if (e.code === 'KeyM') {
         const isMuted = sfx.toggleMute();
@@ -3998,15 +4480,32 @@
         state.physicsAcc = 0;
       }
 
-      // Animate Waving Flag
+      // Animate Waving Flag oriented to Wind Direction & Speed
       if (flagMesh) {
+        // Local +X of flag points away from pole; align +X with world wind vector (sin(windDir), cos(windDir))
+        flagMesh.rotation.y = Math.atan2(-Math.cos(state.windDir), Math.sin(state.windDir));
         const flagPos = flagMesh.geometry.attributes.position;
-        const t = now * 0.006;
+        const windNorm = Math.min(1.5, Math.max(0.15, state.windSpeed / 10));
+        const t = now * (0.0045 + windNorm * 0.0045);
         for (let i = 0; i < flagPos.count; i++) {
           const x = flagPos.getX(i);
-          flagPos.setZ(i, Math.sin(t + x * 2.5) * 0.14 * (x / 2.4));
+          flagPos.setZ(i, Math.sin(t - x * 2.6) * (0.05 + 0.14 * windNorm) * (x / 2.4));
         }
         flagPos.needsUpdate = true;
+      }
+
+      // Smoothly reveal Green Slope Grid as ball approaches the green
+      if (greenGridGroup && greenGridGroup.userData.gridMat) {
+        const hole = COURSES[state.holeIndex];
+        const distToPin = Math.hypot(hole.pin.x - state.ballPos.x, hole.pin.z - state.ballPos.z);
+        const fade = (state.lie === 'GREEN' || state.practice)
+          ? 1.0
+          : 1.0 - smoothstep(hole.greenRadius + 6, hole.greenRadius + 34, distToPin);
+        greenGridGroup.visible = fade > 0.01;
+        greenGridGroup.userData.gridMat.opacity = 0.42 * fade;
+        if (greenGridGroup.userData.arrowMat) {
+          greenGridGroup.userData.arrowMat.opacity = 0.85 * fade;
+        }
       }
 
       animateScenery(now);
@@ -4054,6 +4553,7 @@
     const initTee = COURSES[0].tee;
     ballMesh.position.set(initTee.x, getTerrainData(initTee.x, initTee.z, 0).height + CONFIG.WORLD.BALL_RADIUS, initTee.z);
     state.ballPos.copy(ballMesh.position);
+    golfer.applyAppearance(state.gender);
     calibrateClubs();
     openScorecardModal(false);
 
