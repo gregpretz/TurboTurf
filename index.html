@@ -2550,10 +2550,13 @@
       dashSize: 1.6,
       gapSize: 1.1,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.95,
+      depthTest: false
     });
     const aimArcLine = new THREE.Line(aimArcGeo, aimArcMat);
     aimArcLine.visible = false;
+    aimArcLine.frustumCulled = false;
+    aimArcLine.renderOrder = 25;
     scene.add(aimArcLine);
 
     const targetRingGeo = new THREE.RingGeometry(1.1, 1.65, 28);
@@ -2562,10 +2565,13 @@
       color: 0xfacc15,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.72
+      opacity: 0.85,
+      depthTest: false
     });
     const targetRingMesh = new THREE.Mesh(targetRingGeo, targetRingMat);
     targetRingMesh.visible = false;
+    targetRingMesh.frustumCulled = false;
+    targetRingMesh.renderOrder = 26;
     scene.add(targetRingMesh);
 
     // Ball Flight Trail Ribbon
@@ -3148,12 +3154,28 @@
       const h = Math.hypot(vel.x, vel.z);
       if (h < 0.1) return;
       let k;
-      if (shotSel.spin === 1) k = 1 - 0.95 * q;            // bite
-      else if (shotSel.spin === 3) k = 1 + 0.8 * q;        // topspin
-      else if (club.loftDeg >= 27) {                    // spin back: 7-iron and up
-        k = -(green ? 11 : 7) * q * Math.min(1, club.loftDeg / 40) / h;
+      if (shotSel.spin === 1) {
+        // Bite: sharp check on first bounce while preserving enough spin to settle fast
+        k = Math.max(0.08, 1 - (green ? 0.92 : 0.78) * q);
+        state.ballSpin.backspin *= green ? 0.55 : 0.7;
+      } else if (shotSel.spin === 3) {
+        // Topspin: chase / release forward
+        k = 1 + (green ? 0.85 : 0.75) * q;
         state.ballSpin.backspin = 0;
-      } else k = 1 - 0.5 * q;                           // long clubs only check
+      } else if (club.loftDeg >= 27) {
+        // Spin back: 7-iron and up visibly zip backward on greens (and check/pull on firm fairways)
+        const spinStrength = Math.min(1.25, Math.max(0.35, state.ballSpin.backspin / 42));
+        const loftFactor = 0.55 + 0.65 * Math.min(1, (club.loftDeg - 24) / 22);
+        const targetPullSpeed = (green ? 8.5 : 4.2) * q * spinStrength * loftFactor;
+        const reverseRatio = Math.max(green ? 0.32 : 0.15, targetPullSpeed / h);
+        k = -Math.min(0.85, reverseRatio);
+        // Keep a fraction of backspin so the second bounce also grabs instead of sliding out
+        state.ballSpin.backspin *= green ? 0.45 : 0.35;
+      } else {
+        // Long clubs (Driver / 3W / 3I / 5I) check up instead of spinning back
+        k = Math.max(0.22, 1 - (green ? 0.65 : 0.50) * q);
+        state.ballSpin.backspin *= 0.5;
+      }
       vel.x *= k; vel.z *= k;
     }
     function updateShotButtons() {
@@ -3894,14 +3916,15 @@
         vel.x *= frameFriction;
         vel.z *= frameFriction;
 
-        // Backspin bite check on first few bounces
-        if (state.ballSpin.backspin > 25 && td.surface === 'GREEN') {
+        // Backspin bite / pull check on green roll-out
+        if (state.ballSpin.backspin > 16 && td.surface === 'GREEN') {
           const hSpd = Math.hypot(vel.x, vel.z);
-          if (hSpd > 0.5) {
-            vel.x -= (vel.x / hSpd) * 3.5 * dt;
-            vel.z -= (vel.z / hSpd) * 3.5 * dt;
+          if (hSpd > 0.25) {
+            const brake = shotSel.spin === 2 ? 2.2 : 3.8;
+            vel.x -= (vel.x / hSpd) * brake * dt;
+            vel.z -= (vel.z / hSpd) * brake * dt;
           }
-          state.ballSpin.backspin *= Math.pow(0.2, dt);
+          state.ballSpin.backspin *= Math.pow(0.28, dt);
         }
       }
 
@@ -3998,7 +4021,7 @@
               vel.x *= 1 - grip;
               vel.z *= 1 - grip;
             }
-            state.ballSpin.backspin *= newTd.surface === 'GREEN' ? 0.42 : 0.68;
+            state.ballSpin.backspin *= newTd.surface === 'GREEN' ? 0.55 : 0.72;
             state.ballSpin.sidespin *= 0.72;
           }
 
@@ -4189,21 +4212,33 @@
       const showAim = (state.phase === 'AIMING' || state.phase === 'SWINGING');
       aimArcLine.visible = showAim;
       targetRingMesh.visible = showAim;
-      if (!showAim) return;
+      if (!showAim) {
+        aimKey = '';
+        return;
+      }
 
-      const key = [shotSel.shape, shotSel.height, shotSel.spin, state.handedness, state.holeIndex, state.clubIndex, state.aimYaw.toFixed(3), state.ballPos.x.toFixed(2), state.ballPos.y.toFixed(2), state.ballPos.z.toFixed(2), state.windSpeed, state.windDir.toFixed(3)].join();
+      const key = [
+        shotSel.shape, shotSel.height, shotSel.spin, state.handedness,
+        state.holeIndex, state.clubIndex, state.lie,
+        state.aimYaw.toFixed(3),
+        state.ballPos.x.toFixed(3), state.ballPos.y.toFixed(3), state.ballPos.z.toFixed(3),
+        state.windSpeed, state.windDir.toFixed(3)
+      ].join();
       if (key === aimKey) return;
       aimKey = key;
       const shot = simulateShot(state.clubIndex, state.aimYaw);
       const attr = aimArcGeo.attributes.position;
+      const maxIdx = Math.max(0, shot.path.length - 1);
       for (let i = 0; i < aimArcPointsCount; i++) {
-        const pt = shot.path[Math.round(i / (aimArcPointsCount - 1) * (shot.path.length - 1))];
-        attr.setXYZ(i, pt.x, pt.y, pt.z);
+        const pt = shot.path[Math.round(i / (aimArcPointsCount - 1) * maxIdx)];
+        const groundY = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(pt.x, pt.z, state.holeIndex).height);
+        attr.setXYZ(i, pt.x, Math.max(pt.y, groundY + 0.08), pt.z);
       }
       attr.needsUpdate = true;
+      aimArcGeo.computeBoundingSphere();
       aimArcLine.computeLineDistances();
       const y = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(shot.end.x, shot.end.z, state.holeIndex).height);
-      targetRingMesh.position.set(shot.end.x, y + 0.12, shot.end.z);
+      targetRingMesh.position.set(shot.end.x, y + 0.14, shot.end.z);
       targetRingMat.color.setHex(shot.penalty ? 0xff3b30 : 0xfacc15);
     }
 
