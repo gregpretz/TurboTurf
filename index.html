@@ -619,6 +619,7 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
+      <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
       <button class="arcade-btn warn" id="btn-restart" title="Restart Round">Restart</button>
       </div>
     </div>
@@ -1207,7 +1208,8 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 0.98;
+    renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.physicallyCorrectLights = true;
 
     const scene = new THREE.Scene();
@@ -1217,10 +1219,10 @@
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.15, 1200);
 
     // Natural daylight IBL-like hemisphere + warm directional sunlight + cool sky fill
-    const hemiLight = new THREE.HemisphereLight(0xd6e6fb, 0x4a5236, 1.9);
+    const hemiLight = new THREE.HemisphereLight(0xd6e6fb, 0x4a5236, 1.65);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff7e6, 3.4);
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 3.0);
     sunLight.position.set(170, 130, 70);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = MOBILE ? 1024 : 4096;
@@ -1240,11 +1242,16 @@
     rimLight.position.set(-110, 80, -130);
     scene.add(rimLight);
 
+    let HI = !MOBILE;
+    try { const g = localStorage.getItem('turboTurfGfx'); if (g) HI = g === 'high'; } catch {}
+
     function canvasTex(w, h, draw) {
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       draw(c.getContext('2d'));
-      return new THREE.CanvasTexture(c);
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      return t;
     }
     const puff = (g, x, y, r, rgb, a) => {
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -1253,9 +1260,9 @@
       g.fillStyle = gr;
       g.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    const skyTex = canvasTex(2048, 1024, g => {
+    const makeSky = stops => canvasTex(2048, 1024, g => {
       const gr = g.createLinearGradient(0, 0, 0, 1024);
-      [[0, '#3f6fae'], [0.3, '#7fa6d1'], [0.47, '#cbdbe6'], [1, '#cbdbe6']].forEach(a => gr.addColorStop(...a));
+      [[0, stops[0]], [0.3, stops[1]], [0.47, stops[2]], [1, stops[2]]].forEach(a => gr.addColorStop(...a));
       g.fillStyle = gr;
       g.fillRect(0, 0, 2048, 1024);
       for (let c = 0; c < 46; c++) {
@@ -1266,8 +1273,11 @@
         }
       }
     });
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(720, 48, 32),
-      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, toneMapped: false })));
+    const skyTex = makeSky(['#3f6fae', '#7fa6d1', '#cbdbe6']);
+    const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(720, 48, 32),
+      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, toneMapped: false }));
+    scene.add(skyMesh);
+    const ridges = [];
 
     const envScene = new THREE.Scene();
     envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16),
@@ -1283,7 +1293,10 @@
         const a = Math.atan2(p.getZ(i), p.getX(i)) + n * 2;
         p.setY(i, lift + Math.sin(a * 5) * 16 + Math.sin(a * 13) * 8 + Math.sin(a * 41) * 3 + Math.random() * 3);
       }
-      scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false })));
+      const ridge = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false }));
+      ridge.userData.base = color;
+      ridges.push(ridge);
+      scene.add(ridge);
     });
 
     // High-Resolution Procedural Turf Color & Bump Textures
@@ -1373,14 +1386,16 @@
           bCtx.fill();
         }
       }
-      return { mapTex: new THREE.CanvasTexture(c), bumpTex: new THREE.CanvasTexture(b) };
+      const ballMap = new THREE.CanvasTexture(c);
+      ballMap.encoding = THREE.sRGBEncoding;
+      return { mapTex: ballMap, bumpTex: new THREE.CanvasTexture(b) };
     }
 
     const { mapTex: turfDetailTex, bumpTex: turfBumpTex } = createTurfTextures();
     const { mapTex: ballTex, bumpTex: ballBumpTex } = createBallTextures();
 
     function paintCourse(holeIdx) {
-      const hole = COURSES[holeIdx], W = MOBILE ? 512 : 1024, H = W * 2;
+      const hole = COURSES[holeIdx], W = HI ? 1024 : 512, H = W * 2;
       const tex = canvasTex(W, H, g => {
         const img = g.createImageData(W, H), d = img.data;
         for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -1390,13 +1405,28 @@
           const t = getTerrainData(x, z, holeIdx), sf = t.surface;
           const blotch = Math.sin(x * 0.23 + Math.sin(z * 0.17) * 2) * Math.sin(z * 0.19 + Math.sin(x * 0.11) * 2);
           let c, grain = 16;
-          if (sf === 'GREEN') { c = (Math.floor((x + z) / 3) & 1) ? [82,140,68] : [90,150,73]; grain = 8; }
+          const sand = hole.bunkers.reduce((m, b) => Math.min(m, Math.hypot((x - b.x) / b.rx, (z - b.z) / b.rz)), 9);
+          const toPin = Math.hypot(x - hole.pin.x, z - hole.pin.z) - hole.greenRadius;
+          const wet = hole.waterZones.some(w => ((x - w.x) / w.rx) ** 2 + ((z - w.z) / w.rz) ** 2 < 1.35);
+          if (wet && sf !== 'GREEN' && sf !== 'TEE' && t.height < CONFIG.WORLD.WATER_LEVEL + 0.7) {
+            c = t.height < CONFIG.WORLD.WATER_LEVEL ? [58,62,44] : [128,112,84]; grain = 46; // muddy, stony bank
+          }
+          else if (sf === 'GREEN') { c = (Math.floor((x + z) / 3) & 1) ? [82,140,68] : [90,150,73]; grain = 8; }
           else if (sf === 'TEE') c = (Math.floor(x / 1.5) & 1) ? [78,132,62] : [88,144,68];
-          else if (sf === 'SAND') { c = [212,193,150]; grain = 30; }
+          else if (sf === 'SAND') {
+            const shade = 1 - 0.3 * smoothstep(0.6, 0.97, sand); // shadow under the lip
+            const rake = Math.sin(sand * 38) * 9;
+            c = [218 * shade + rake, 199 * shade + rake, 154 * shade + rake]; grain = 26;
+          }
           else if (sf === 'WATER') c = [44,62,48];
           else if (sf === 'OB') c = [88,82,58];
-          else if (Math.hypot(x - hole.pin.x, z - hole.pin.z) < hole.greenRadius + 2.5) c = [72,121,56];
-          else if (sf === 'FAIRWAY') c = (Math.floor((z + x * 0.25 + 300) / 9) & 1) ? [83,128,54] : [97,143,62];
+          else if (sand < 1.14 && sf !== 'WATER') { c = [52,88,36]; grain = 34; } // grassy lip
+          else if (toPin < 2.4) c = [112,158,76]; // fringe
+          else if (toPin < 4.2) c = [66,108,48];
+          else if (sf === 'FAIRWAY') {
+            const a = Math.floor((z + x * 0.25 + 300) / 7) & 1, b = Math.floor((x - z * 0.25 + 300) / 7) & 1;
+            c = [78 + a * 19 + b * 7, 122 + a * 20 + b * 8, 50 + a * 10 + b * 4]; // crosshatch mowing
+          }
           else {
             let m = Infinity;
             for (let k = 0; k < hole.spine.length - 1; k++) {
@@ -1404,7 +1434,10 @@
               m = Math.min(m, distToSegmentSq(x, z, a.x, a.z, b.x, b.z));
             }
             const first = m < (hole.width + 4) ** 2;
-            c = first ? [68,107,47] : [60,91,42]; grain = first ? 24 : 40;
+            const off = Math.sqrt(m) - hole.width;
+            const mid = hole.spine.reduce((best, q) => Math.abs(q.z - z) < Math.abs(best.z - z) ? q : best);
+            const path = off > 7 && off < 9.6 && x > mid.x;
+            c = path ? [164,158,146] : first ? [62,101,42] : [66,92,40]; grain = first ? 24 : 40;
           }
           const n = (Math.random() - 0.5) * grain + blotch * 7, p = (j * W + i) * 4;
           d[p] = c[0] + n; d[p + 1] = c[1] + n; d[p + 2] = c[2] + n * 0.7; d[p + 3] = 255;
@@ -1438,23 +1471,215 @@
         dummy.scale.set(sx, sy, sx);
         dummy.updateMatrix();
         m.setMatrixAt(i, dummy.matrix);
-        m.setColorAt(i, tint.setHSL(h, sat, l));
+        m.setColorAt(i, tint.setHSL(h, sat, l).convertSRGBToLinear());
       });
       m.frustumCulled = false;
       courseGroup.add(m);
       return m;
     }
 
-    // Leaf clusters for one tree: pines taper to a point, broadleaves are rounded
-    function addCrown(list, x, y, z, s, pine, count) {
-      const hue = 0.22 + Math.random() * 0.09;
+    const TIME = { value: 0 }, WIND = { value: new THREE.Vector2() };
+    function addSway(mat, amount, byHeight) {
+      mat.onBeforeCompile = sh => {
+        sh.uniforms.uTime = TIME;
+        sh.uniforms.uWind = WIND;
+        sh.vertexShader = 'uniform float uTime; uniform vec2 uWind;\n' + sh.vertexShader.replace('#include <project_vertex>',
+          `vec4 wp = instanceMatrix * vec4(transformed, 1.0);
+           float ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17;
+           wp.xz += uWind * (0.6 + sin(uTime * 2.1 + ph) * 0.5 + sin(uTime * 4.7 + ph * 2.3) * 0.2) * ${amount.toFixed(3)}${byHeight ? ' * max(position.y, 0.0)' : ''};
+           vec4 mvPosition = modelViewMatrix * wp;
+           gl_Position = projectionMatrix * mvPosition;`);
+      };
+      mat.customProgramCacheKey = () => 'sway' + amount + byHeight;
+      return mat;
+    }
+    addSway(leafMat, 0.22, false);
+    const bladeMat = addSway(new THREE.MeshLambertMaterial(), 0.55, true);
+
+    // hue, saturation, lightness, crown width, leaf size
+    const SPECIES = {
+      pine:  [0.33, 0.40, 0.13, 1.0, 1.0],
+      oak:   [0.25, 0.45, 0.19, 1.0, 1.15],
+      birch: [0.19, 0.50, 0.29, 0.65, 0.75],
+      maple: [0.06, 0.65, 0.27, 0.9, 1.0]
+    };
+    const pickSpecies = n => ['pine', 'oak', 'pine', 'birch', 'oak', 'pine', 'maple'][n % 7];
+
+    // Near-camera grass, rebuilt around the ball
+    let nearGrass = null, grassKey = '';
+    function refreshNearGrass() {
+      const bx = Math.round(state.ballPos.x / 8) * 8, bz = Math.round(state.ballPos.z / 8) * 8;
+      const key = [state.holeIndex, bx, bz, HI].join();
+      if (key === grassKey) return;
+      grassKey = key;
+      if (nearGrass) { scene.remove(nearGrass); nearGrass.material.dispose(); }
+      const max = HI ? 16000 : 2500, list = [];
+      for (let i = 0; i < max * 4 && list.length < max; i++) {
+        const r = Math.sqrt(Math.random()) * 48, a = Math.random() * 6.28;
+        const x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r, td = getTerrainData(x, z, state.holeIndex);
+        if (td.surface !== 'ROUGH') continue;
+        list.push([x, td.height, z, 0.8 + Math.random(), 0.9 + Math.random() * 1.1, (Math.random() - 0.5) * 0.5, Math.random() * 6.28,
+          0.2 + Math.random() * 0.08, 0.45, 0.19 + Math.random() * 0.17]);
+      }
+      const mat = addSway(new THREE.MeshLambertMaterial(), 0.55, true);
+      mat.color.convertSRGBToLinear();
+      mat.userData.linear = true;
+      nearGrass = instanced(bladeGeo, mat, list);
+      courseGroup.remove(nearGrass);
+      scene.add(nearGrass);
+    }
+
+    let birds = [];
+    function buildScenery(holeIdx) {
+      const hole = COURSES[holeIdx];
+      const std = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
+      const add = (geo, mat, x, y, z, ry = 0) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = HI;
+        courseGroup.add(m);
+        return m;
+      };
+
+      // Surrounding land so the course runs to the horizon
+      const hills = (x, z) => {
+        const cx = Math.max(-144, Math.min(144, x)), cz = Math.max(-294, Math.min(294, z));
+        const out = Math.hypot(Math.max(0, Math.abs(x) - 150), Math.max(0, Math.abs(z) - 300));
+        const edge = Math.max(0.5, getTerrainData(cx, cz, holeIdx).height), k = Math.min(1, out / 110);
+        return edge * (1 - k) + (5 + Math.sin(x * 0.019) * 8 + Math.cos(z * 0.023 + x * 0.008) * 7 + out * 0.04) * k;
+      };
+      const land = new THREE.PlaneGeometry(1100, 1100, 110, 110);
+      land.rotateX(-Math.PI / 2);
+      const p = land.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i);
+        p.setY(i, Math.abs(x) < 150 && Math.abs(z) < 300 ? -30 : hills(x, z));
+      }
+      land.computeVertexNormals();
+      add(land, std(0x46672f), 0, 0, 0).castShadow = false;
+
+      // Distant woodland in dense clusters (cheap low-poly trees)
+      const pines = [], rounds = [];
+      for (let c = 0; c < (HI ? 170 : 60); c++) {
+        const inside = c % 4 === 0;
+        const cx = inside ? (Math.random() < 0.5 ? -1 : 1) * (122 + Math.random() * 22) : Math.random() * 800 - 400;
+        const cz = Math.random() * (inside ? 560 : 900) - (inside ? 280 : 450);
+        const pine = Math.random() < 0.6;
+        for (let k = 0; k < (HI ? 14 : 8); k++) {
+          const x = cx + (Math.random() - 0.5) * 30, z = cz + (Math.random() - 0.5) * 30;
+          const within = Math.abs(x) < 145 && Math.abs(z) < 295;
+          if (within && (Math.abs(x) < 120 || getTerrainData(x, z, holeIdx).surface !== 'ROUGH')) continue;
+          const y = within ? getTerrainData(x, z, holeIdx).height : hills(x, z), sc = 0.8 + Math.random();
+          (pine ? pines : rounds).push([x, y + (pine ? 5 : 4) * sc, z, sc, sc, 0, Math.random() * 6.28,
+            0.24 + Math.random() * 0.1, 0.35, 0.13 + Math.random() * 0.12]);
+        }
+      }
+      instanced(new THREE.ConeGeometry(3, 11, 6), new THREE.MeshLambertMaterial(), pines);
+      instanced(new THREE.IcosahedronGeometry(4.2, 0), new THREE.MeshLambertMaterial(), rounds);
+
+      // Bench and tee sign
+      const th = getTerrainData(hole.tee.x, hole.tee.z, holeIdx).height;
+      const wood = std(0x8a6038), dark = std(0x2b2f33);
+      const bx = hole.tee.x - 9, bz = hole.tee.z + 3, by = getTerrainData(bx, bz, holeIdx).height;
+      add(new THREE.BoxGeometry(0.8, 0.15, 3), wood, bx, by + 0.75, bz);
+      add(new THREE.BoxGeometry(0.15, 0.7, 3), wood, bx - 0.4, by + 1.25, bz);
+      [-1.2, 1.2].forEach(o => add(new THREE.BoxGeometry(0.7, 0.75, 0.15), dark, bx, by + 0.37, bz + o));
+      const sign = canvasTex(256, 128, g => {
+        g.fillStyle = '#1d3b28'; g.fillRect(0, 0, 256, 128);
+        g.fillStyle = '#fff'; g.textAlign = 'center';
+        g.font = 'bold 54px sans-serif'; g.fillText('HOLE ' + (holeIdx + 1), 128, 60);
+        g.font = '30px sans-serif'; g.fillText('PAR ' + hole.par, 128, 104);
+      });
+      add(new THREE.BoxGeometry(0.2, 1.4, 0.2), wood, hole.tee.x + 8, th + 0.6, hole.tee.z - 2);
+      add(new THREE.PlaneGeometry(2.4, 1.2), std(0xffffff, { map: sign }), hole.tee.x + 8, th + 1.8, hole.tee.z - 2, -0.25);
+
+      // Scattered rocks away from play
+      const rock = new THREE.DodecahedronGeometry(1, 0), stone = std(0x7b7f83, { flatShading: true });
+      for (let i = 0, n = 0; i < 600 && n < (HI ? 45 : 15); i++) {
+        const x = Math.random() * 260 - 130, z = Math.random() * 540 - 270, td = getTerrainData(x, z, holeIdx);
+        if (td.surface !== 'ROUGH' || Math.abs(x) < 75) continue;
+        const r = add(rock, stone, x, td.height + 0.2, z, Math.random() * 6);
+        r.scale.set(0.6 + Math.random() * 1.6, 0.5 + Math.random(), 0.6 + Math.random() * 1.4);
+        n++;
+      }
+
+      // Birds
+      const wing = new THREE.BufferGeometry();
+      wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.4, 1.8, 0, 0.3, 0, 0, 0.3, 0, 0, -0.4, 0, 0, 0.3, -1.8, 0, 0.3], 3));
+      birds = [];
+      for (let i = 0; i < (HI ? 7 : 3); i++) {
+        const b = add(wing.clone(), new THREE.MeshBasicMaterial({ color: 0x2b2b30, side: THREE.DoubleSide }), 0, 0, 0);
+        b.castShadow = false;
+        birds.push({ mesh: b, r: 40 + i * 9, y: 34 + (i % 3) * 5, phase: i * 0.9, cz: (hole.tee.z + hole.pin.z) / 2 });
+      }
+    }
+
+    // Time of day for each hole
+    const TIMES = {
+      sunset:  { sky: ['#2e3f78', '#c8708a', '#f6b476'], sun: 0xff9a4d, power: 3.0, pos: [-190, 48, -110], hemi: 1.3, tint: 0xffc9a8 },
+      morning: { sky: ['#5684bd', '#a9c6e0', '#eedfd0'], sun: 0xffe6c4, power: 2.8, pos: [180, 75, 60], hemi: 1.6, tint: 0xf4ece8 },
+      noon:    { sky: ['#3f6fae', '#7fa6d1', '#cbdbe6'], sun: 0xfff7e6, power: 3.0, pos: [100, 190, 60], hemi: 1.65, tint: 0xffffff },
+      golden:  { sky: ['#4a6ca8', '#c5b8b4', '#f2d29a'], sun: 0xffc873, power: 3.1, pos: [-170, 80, 50], hemi: 1.45, tint: 0xffe2bd }
+    };
+    const HOLE_TIMES = ['sunset', 'morning', 'noon', 'golden', 'morning', 'noon', 'golden', 'morning', 'sunset'];
+    const skyCache = {};
+    function applyTimeOfDay(holeIdx) {
+      const name = HOLE_TIMES[holeIdx % HOLE_TIMES.length], t = TIMES[name];
+      skyMesh.material.map = skyCache[name] || (skyCache[name] = makeSky(t.sky));
+      sunLight.color.set(t.sun);
+      sunLight.intensity = t.power;
+      sunLight.position.set(...t.pos);
+      hemiLight.intensity = t.hemi;
+      scene.fog.color.set(t.sky[2]);
+      scene.background.set(t.sky[2]);
+      ridges.forEach(r => {
+        r.material.color.set(r.userData.base).multiply(new THREE.Color(t.tint)).convertSRGBToLinear();
+        r.material.userData.linear = true;
+      });
+    }
+
+    function animateScenery(now) {
+      TIME.value = now * 0.001;
+      const w = 0.03 + state.windSpeed / 22;
+      WIND.value.set(Math.sin(state.windDir) * w, Math.cos(state.windDir) * w);
+      birds.forEach(b => {
+        const a = now * 0.00016 + b.phase;
+        b.mesh.position.set(Math.cos(a) * b.r, b.y, b.cz + Math.sin(a) * b.r);
+        b.mesh.rotation.y = -a;
+        const p = b.mesh.geometry.attributes.position, flap = Math.sin(now * 0.009 + b.phase * 7) * 0.7;
+        p.setY(1, flap); p.setY(5, flap); p.needsUpdate = true;
+      });
+      if (state.phase !== 'FLIGHT') refreshNearGrass();
+    }
+
+    function applyGraphics() {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HI ? (MOBILE ? 1.5 : 2) : 1.25));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const size = HI ? (MOBILE ? 2048 : 4096) : 1024;
+      sunLight.shadow.mapSize.set(size, size);
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+      document.getElementById('btn-gfx').textContent = 'Graphics: ' + (HI ? 'High' : 'Low');
+    }
+    document.getElementById('btn-gfx').addEventListener('click', e => {
+      e.currentTarget.blur();
+      if (state.phase !== 'AIMING' && state.phase !== 'TITLE') return;
+      HI = !HI;
+      try { localStorage.setItem('turboTurfGfx', HI ? 'high' : 'low'); } catch {}
+      applyGraphics();
+      buildCourseVisuals(state.holeIndex);
+      linearizeColors();
+    });
+
+    // Leaf clusters for one tree
+    function addCrown(list, x, y, z, s, species, count) {
+      const [h, sat, light, wide, leaf] = SPECIES[species], pine = species === 'pine';
+      const hue = h + (Math.random() - 0.5) * 0.04;
       for (let i = 0; i < count; i++) {
         const u = Math.random(), a = Math.random() * 6.28;
         const rad = pine ? (1 - u) * 3.8 * s : Math.sin(Math.PI * (0.1 + u * 0.85)) * 4.2 * s;
-        const r = rad * (0.45 + Math.random() * 0.55);
-        const size = (pine ? 1.9 - u : 2.2) * s * (count < 60 ? 1.7 : 1);
+        const r = rad * wide * (0.45 + Math.random() * 0.55);
+        const size = (pine ? 1.9 - u : 2.2) * leaf * s * (count < 60 ? 1.7 : 1);
         list.push([x + Math.cos(a) * r, y + u * (pine ? 10 : 7.5) * s, z + Math.sin(a) * r, size, size,
-          (Math.random() - 0.5) * 1.6, Math.random() * 6.28, hue, 0.42, 0.14 + u * 0.14 + Math.random() * 0.06]);
+          (Math.random() - 0.5) * 1.6, Math.random() * 6.28, hue, sat, light + u * 0.12 + Math.random() * 0.06]);
       }
     }
 
@@ -1466,6 +1691,50 @@
     let flagMesh = null;
     let greenGridGroup = null;
     let waterMeshRef = null;
+
+    function linearizeColors() {
+      scene.traverse(o => [].concat(o.material || []).forEach(m => {
+        if (m.color && !m.userData.linear) { m.color.convertSRGBToLinear(); m.userData.linear = true; }
+      }));
+    }
+
+    // Tileable ripple normal map for the water
+    const rippleTex = (() => {
+      const N = 256, c = document.createElement('canvas');
+      c.width = c.height = N;
+      const g = c.getContext('2d'), img = g.createImageData(N, N), k = Math.PI * 2 / N;
+      const waves = Array.from({ length: 24 }, () => [Math.round(Math.random() * 28 - 14) || 3, Math.round(Math.random() * 28 - 14) || 5, 0.25 + Math.random() * 0.2]);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let dx = 0, dy = 0;
+        for (const [a, b, amp] of waves) {
+          const d = Math.cos(k * (a * x + b * y)) * amp / Math.hypot(a, b);
+          dx += d * a; dy += d * b;
+        }
+        const p = (y * N + x) * 4;
+        img.data.set([128 + dx * 55, 128 + dy * 55, 255, 255], p);
+      }
+      g.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(13, 25);
+      return t;
+    })();
+
+    function buildReeds(holeIdx) {
+      const list = [];
+      COURSES[holeIdx].waterZones.forEach(w => {
+        for (let n = 0; n < (HI ? 220 : 60); n++) {
+          const a = Math.random() * 6.28, cl = 0.9 + Math.random() * 0.25;
+          if (Math.sin(a * 7 + w.x) < 0.1) continue; // leave gaps between clumps
+          const x = w.x + Math.cos(a) * w.rx * cl, z = w.z + Math.sin(a) * w.rz * cl;
+          const y = getTerrainData(x, z, holeIdx).height;
+          if (y < CONFIG.WORLD.WATER_LEVEL - 0.6 || y > CONFIG.WORLD.WATER_LEVEL + 0.9) continue;
+          for (let i = 0; i < 6; i++) list.push([x + Math.random() - 0.5, y, z + Math.random() - 0.5, 1.4, 3 + Math.random() * 3,
+            (Math.random() - 0.5) * 0.35, Math.random() * 6.28, 0.15 + Math.random() * 0.07, 0.45, 0.28 + Math.random() * 0.14]);
+        }
+      });
+      if (list.length) instanced(bladeGeo, new THREE.MeshLambertMaterial(), list);
+    }
 
     function buildCourseVisuals(holeIdx) {
       while (courseGroup.children.length > 0) {
@@ -1480,20 +1749,33 @@
       // 1. High-resolution Terrain Mesh matching getTerrainData(x, z, holeIdx)
       const width = 300;
       const depth = 600;
-      const segX = 160;
-      const segZ = 300;
+      const segX = HI ? 240 : 160;
+      const segZ = HI ? 480 : 300;
       const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
       geo.rotateX(-Math.PI / 2);
 
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        pos.setY(i, getTerrainData(pos.getX(i), pos.getZ(i), holeIdx).height);
+        const x = pos.getX(i), z = pos.getZ(i), t = getTerrainData(x, z, holeIdx);
+        let y = t.height;
+        if (t.surface === 'ROUGH' || t.surface === 'FAIRWAY') for (const b of hole.bunkers) {
+          const n = Math.hypot((x - b.x) / b.rx, (z - b.z) / b.rz);
+          if (n > 0.95 && n < 1.22) y += 0.2 * Math.sin((n - 0.95) / 0.27 * Math.PI);
+        }
+        pos.setY(i, y);
       }
       geo.computeVertexNormals();
 
       const terrainMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
         map: paintCourse(holeIdx), bumpMap: turfBumpTex, bumpScale: 0.12, roughness: 0.95, metalness: 0
       }));
+      terrainMesh.material.onBeforeCompile = sh => {
+        sh.uniforms.uTime = TIME;
+        sh.uniforms.uCloud = { value: HI ? 0.28 : 0 };
+        sh.fragmentShader = 'uniform float uTime; uniform float uCloud;\n' + sh.fragmentShader;
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+          '#include <map_fragment>\n diffuseColor.rgb *= 0.55 + 0.9 * texture2D(bumpMap, vUv * vec2(75.0, 150.0)).r;\n vec2 q = vUv * vec2(9.0, 18.0) + vec2(uTime * 0.09, uTime * 0.05);\n diffuseColor.rgb *= 1.0 - uCloud * smoothstep(0.35, 1.3, sin(q.x) * sin(q.y * 0.8) + 0.5 * sin(q.x * 2.3 + q.y * 1.7));');
+      };
       terrainMesh.receiveShadow = true;
       terrainMesh.userData.ground = true;
       courseGroup.add(terrainMesh);
@@ -1503,10 +1785,10 @@
       waterGeo.rotateX(-Math.PI / 2);
       const waterMat = new THREE.MeshStandardMaterial({
         color: 0x4a7480,
-        bumpMap: turfBumpTex,
-        bumpScale: 0.09,
-        roughness: 0.07,
-        metalness: 0.75,
+        normalMap: rippleTex,
+        normalScale: new THREE.Vector2(0.16, 0.16),
+        roughness: 0.08,
+        metalness: 0.65,
         envMap: skyEnv,
         envMapIntensity: 1.6,
         transparent: true,
@@ -1515,6 +1797,8 @@
       waterMeshRef = new THREE.Mesh(waterGeo, waterMat);
       waterMeshRef.position.y = CONFIG.WORLD.WATER_LEVEL;
       courseGroup.add(waterMeshRef);
+
+      buildReeds(holeIdx);
 
       // 3. Green Slope Grid (Contour lines for reading putts)
       greenGridGroup = new THREE.Group();
@@ -1620,8 +1904,9 @@
       // 6. Natural Conifer Trees, Boulders & Yardage Stakes
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, bumpMap: turfBumpTex, bumpScale: 0.18, roughness: 0.94 });
       const leaves = [];
-      const addTrunk = (x, y, z, s) => {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * s, 0.62 * s, 7 * s, 8), trunkMat);
+      const birchMat = new THREE.MeshStandardMaterial({ color: 0xcfccc0, roughness: 0.9 });
+      const addTrunk = (x, y, z, s, species) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * s, 0.62 * s, 7 * s, 8), species === 'birch' ? birchMat : trunkMat);
         trunk.position.set(x, y + 3.5 * s, z);
         trunk.castShadow = true;
         courseGroup.add(trunk);
@@ -1629,8 +1914,9 @@
       hole.trees.forEach((t, idx) => {
         const baseH = getTerrainData(t.x, t.z, holeIdx).height;
         const trunkH = 5.5 * t.s;
-        addTrunk(t.x, baseH, t.z, t.s);
-        addCrown(leaves, t.x, baseH + trunkH * 0.75, t.z, t.s, idx % 3 !== 0, 260);
+        const species = pickSpecies(idx + holeIdx);
+        addTrunk(t.x, baseH, t.z, t.s, species);
+        addCrown(leaves, t.x, baseH + trunkH * 0.75, t.z, t.s, species, HI ? 260 : 150);
         activeTrees.push({
           x: t.x,
           z: t.z,
@@ -1648,13 +1934,13 @@
       });
 
       // Surrounding woodland (scenery, well away from play)
-      for (let i = 0, n = 0; i < 2500 && n < (MOBILE ? 70 : 170); i++) {
+      for (let i = 0, n = 0; i < 2500 && n < (HI ? 190 : 60); i++) {
         const x = Math.random() * 260 - 130, z = Math.random() * 560 - 280;
         const td = getTerrainData(x, z, holeIdx);
         if (td.surface !== 'ROUGH' || !offCourse(x, z, 60)) continue;
-        const s = 0.9 + Math.random() * 0.6;
-        addTrunk(x, td.height, z, s);
-        addCrown(leaves, x, td.height + 3.5 * s, z, s, Math.random() < 0.65, 45);
+        const s = 0.65 + Math.random() * 1.05, species = pickSpecies(Math.floor(Math.random() * 7));
+        addTrunk(x, td.height, z, s, species);
+        addCrown(leaves, x, td.height + 3.5 * s, z, s, species, HI ? 45 : 30);
         n++;
       }
       const crowns = instanced(new THREE.PlaneGeometry(1, 1), leafMat, leaves);
@@ -1663,7 +1949,7 @@
 
       // Grass blades through the rough
       const blades = [];
-      for (let i = 0; i < 90000 && blades.length < (MOBILE ? 8000 : 26000); i++) {
+      for (let i = 0; i < 90000 && blades.length < (HI ? 24000 : 4000); i++) {
         const a = hole.spine[i % (hole.spine.length - 1)], b = hole.spine[i % (hole.spine.length - 1) + 1];
         const u = Math.random();
         const x = a.x + (b.x - a.x) * u + (Math.random() - 0.5) * 100;
@@ -1673,7 +1959,10 @@
         const s = 0.6 + Math.random() * 0.8;
         blades.push([x, td.height, z, s, s, (Math.random() - 0.5) * 0.5, Math.random() * 6.28, 0.24, 0.4, 0.2 + Math.random() * 0.12]);
       }
-      instanced(bladeGeo, new THREE.MeshLambertMaterial(), blades).receiveShadow = true;
+      instanced(bladeGeo, bladeMat, blades).receiveShadow = true;
+      buildScenery(holeIdx);
+      applyTimeOfDay(holeIdx);
+      grassKey = '';
 
       // Decorative Boulders along Water / Rough Edges
       const rockMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, bumpMap: turfBumpTex, bumpScale: 0.25, roughness: 0.92, flatShading: true });
@@ -2338,6 +2627,7 @@
       state.stroke = 1;
       const hole = COURSES[idx];
       buildCourseVisuals(idx);
+      linearizeColors();
       randomizeWind(idx);
 
       const startH = getTerrainData(hole.tee.x, hole.tee.z, idx).height;
@@ -3666,7 +3956,7 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.fov = window.innerHeight > window.innerWidth ? 62 : 48;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HI ? (MOBILE ? 1.5 : 2) : 1.25));
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
     handleResize();
@@ -3719,6 +4009,9 @@
         flagPos.needsUpdate = true;
       }
 
+      animateScenery(now);
+      rippleTex.offset.set(now * 0.000011, now * 0.000017);
+
       // Subtle Animated Water Shimmer
       if (waterMeshRef) {
         waterMeshRef.position.y = CONFIG.WORLD.WATER_LEVEL + Math.sin(now * 0.0022) * 0.045;
@@ -3755,7 +4048,9 @@
     }
 
     // Initialize course preview & open title scorecard
+    applyGraphics();
     buildCourseVisuals(0);
+    linearizeColors();
     const initTee = COURSES[0].tee;
     ballMesh.position.set(initTee.x, getTerrainData(initTee.x, initTee.z, 0).height + CONFIG.WORLD.BALL_RADIUS, initTee.z);
     state.ballPos.copy(ballMesh.position);
