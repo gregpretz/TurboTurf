@@ -1966,6 +1966,338 @@
       scene.add(nearGrass);
     }
 
+
+    // Championship Gallery Spectators & Gallery Ropes
+    let galleryData = null;
+    let galleryCheerUntil = 0;
+
+    function buildGallery(holeIdx) {
+      galleryData = null;
+      const hole = COURSES[holeIdx];
+      const candidates = [];
+
+      // Deterministic pseudo-random helper per hole so layouts stay clean and repeatable
+      let seed = (holeIdx + 1) * 9301 + 49297;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+
+      const isPlayableSurface = (sf) => sf === 'FAIRWAY' || sf === 'GREEN' || sf === 'TEE' || sf === 'SAND' || sf === 'WATER' || sf === 'OB';
+
+      const tooCloseToCorridor = (x, z, minClearance) => {
+        if (Math.hypot(x - hole.tee.x, z - hole.tee.z) < 9.5) return true;
+        if (Math.hypot(x - hole.pin.x, z - hole.pin.z) < hole.greenRadius + 3.8) return true;
+        for (let i = 0; i < hole.spine.length - 1; i++) {
+          const a = hole.spine[i], b = hole.spine[i + 1];
+          if (distToSegmentSq(x, z, a.x, a.z, b.x, b.z) < minClearance * minClearance) return true;
+        }
+        return false;
+      };
+
+      const tooCloseToTree = (x, z) => activeTrees.some(t => Math.hypot(x - t.x, z - t.z) < t.trunkRadius + 1.4);
+
+      const tryAddSpectator = (x, z, lookX, lookZ, zone, minGap = 1.15) => {
+        const td = getTerrainData(x, z, holeIdx);
+        if (isPlayableSurface(td.surface)) return false;
+        if (td.height < CONFIG.WORLD.WATER_LEVEL + 0.35) return false;
+        if (tooCloseToTree(x, z)) return false;
+        for (let i = 0; i < candidates.length; i++) {
+          const c = candidates[i];
+          if (Math.hypot(x - c.x, z - c.z) < minGap) return false;
+        }
+        const yaw = Math.atan2(lookX - x, lookZ - z) + (rand() - 0.5) * 0.35;
+        candidates.push({ x, y: td.height, z, yaw, zone, phase: rand() * Math.PI * 2, r1: rand(), r2: rand(), r3: rand() });
+        return true;
+      };
+
+      const addRopeRun = (pts) => {
+        if (pts.length < 2) return;
+        const stakeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.2 });
+        const ropeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        const stakeGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.92, 6);
+        const ropeVerts = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const stake = new THREE.Mesh(stakeGeo, stakeMat);
+          stake.position.set(p.x, p.y + 0.46, p.z);
+          courseGroup.add(stake);
+          if (i > 0) {
+            const prev = pts[i - 1];
+            ropeVerts.push(prev.x, prev.y + 0.78, prev.z, p.x, p.y + 0.78, p.z);
+          }
+        }
+        if (ropeVerts.length) {
+          const rGeo = new THREE.BufferGeometry();
+          rGeo.setAttribute('position', new THREE.Float32BufferAttribute(ropeVerts, 3));
+          courseGroup.add(new THREE.LineSegments(rGeo, ropeMat));
+        }
+      };
+
+      // 1. Tee Box Gallery: horseshoe around the back & left/right sides (leaving front shot lane clear)
+      const firstNext = hole.spine[1] || hole.pin;
+      const teeAng = Math.atan2(firstNext.x - hole.tee.x, firstNext.z - hole.tee.z);
+      const teeBackAng = teeAng + Math.PI;
+      const teeRows = HI ? 2 : 1;
+      for (let row = 0; row < teeRows; row++) {
+        const rad = 11.2 + row * 1.45;
+        const arcSpan = Math.PI * 1.24; // ~223 deg arc wrapping back and both sides
+        const steps = Math.floor((rad * arcSpan) / 1.45);
+        const ropePts = [];
+        for (let s = 0; s <= steps; s++) {
+          const u = -0.5 + s / steps;
+          const a = teeBackAng + u * arcSpan;
+          const x = hole.tee.x + Math.sin(a) * rad + (rand() - 0.5) * 0.45;
+          const z = hole.tee.z + Math.cos(a) * rad + (rand() - 0.5) * 0.45;
+          const td = getTerrainData(x, z, holeIdx);
+          if (row === 0 && !isPlayableSurface(td.surface) && td.height >= CONFIG.WORLD.WATER_LEVEL + 0.35 && s % 3 === 0) {
+            ropePts.push({ x: hole.tee.x + Math.sin(a) * (rad - 0.75), y: td.height, z: hole.tee.z + Math.cos(a) * (rad - 0.75) });
+          }
+          if (rand() < 0.88) {
+            tryAddSpectator(x, z, hole.tee.x, hole.tee.z, 'TEE', 1.15);
+          }
+        }
+        if (row === 0) addRopeRun(ropePts);
+      }
+
+      // 2. Fairway Edges: gallery ropes & pockets along both sides of fairway segments
+      const fwRows = HI ? 2 : 1;
+      for (let segIdx = 0; segIdx < hole.spine.length - 1; segIdx++) {
+        const a = hole.spine[segIdx];
+        const b = hole.spine[segIdx + 1];
+        const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+        if (segLen < 24) continue;
+        const ux = (b.x - a.x) / segLen;
+        const uz = (b.z - a.z) / segLen;
+        const nx = -uz;
+        const nz = ux;
+
+        for (const side of [-1, 1]) {
+          const baseOffset = hole.width + 4.8;
+          const ropePts = [];
+          const startD = segIdx === 0 ? 18 : 6;
+          const endD = segIdx === hole.spine.length - 2 ? segLen - (hole.greenRadius + 8) : segLen - 4;
+          for (let d = startD; d <= endD; d += 2.3) {
+            const cx = a.x + ux * d;
+            const cz = a.z + uz * d;
+            const rx = cx + nx * side * (baseOffset - 0.8);
+            const rz = cz + nz * side * (baseOffset - 0.8);
+            const rtd = getTerrainData(rx, rz, holeIdx);
+            if (!isPlayableSurface(rtd.surface) && rtd.height >= CONFIG.WORLD.WATER_LEVEL + 0.35 && !tooCloseToCorridor(rx, rz, hole.width + 2.5)) {
+              if (Math.round(d) % 7 === 0) ropePts.push({ x: rx, y: rtd.height, z: rz });
+            } else if (ropePts.length >= 2) {
+              addRopeRun(ropePts);
+              ropePts.length = 0;
+            } else {
+              ropePts.length = 0;
+            }
+
+            // Cluster density varies naturally along the fairway edge
+            const clusterWave = Math.sin(d * 0.085 + side * 1.7 + holeIdx) + 0.35;
+            if (clusterWave < 0) continue;
+
+            for (let row = 0; row < fwRows; row++) {
+              if (row === 1 && rand() > 0.55) continue;
+              const off = baseOffset + row * 1.45 + (rand() - 0.5) * 0.5;
+              const px = cx + nx * side * off + ux * (rand() - 0.5) * 0.9;
+              const pz = cz + nz * side * off + uz * (rand() - 0.5) * 0.9;
+              if (tooCloseToCorridor(px, pz, hole.width + 3.2)) continue;
+              tryAddSpectator(px, pz, cx, cz, 'FAIRWAY', 1.25);
+            }
+          }
+          addRopeRun(ropePts);
+        }
+      }
+
+      // 3. Green Surround Gallery: stadium ring around the green (leaving entry throat open)
+      const lastPrev = hole.spine[hole.spine.length - 2] || hole.tee;
+      const approachAng = Math.atan2(lastPrev.x - hole.pin.x, lastPrev.z - hole.pin.z);
+      const greenRows = HI ? 3 : 2;
+      for (let row = 0; row < greenRows; row++) {
+        const rad = hole.greenRadius + 4.8 + row * 1.45;
+        const steps = Math.floor((Math.PI * 2 * rad) / 1.45);
+        const ropePts = [];
+        for (let s = 0; s <= steps; s++) {
+          const ang = (s / steps) * Math.PI * 2;
+          // Keep the front fairway approach throat open so shots roll cleanly onto the green
+          let angDiff = Math.atan2(Math.sin(ang - approachAng), Math.cos(ang - approachAng));
+          if (Math.abs(angDiff) < 0.34) {
+            if (row === 0 && ropePts.length >= 2) addRopeRun(ropePts);
+            if (row === 0) ropePts.length = 0;
+            continue;
+          }
+          const x = hole.pin.x + Math.sin(ang) * rad + (rand() - 0.5) * 0.45;
+          const z = hole.pin.z + Math.cos(ang) * rad + (rand() - 0.5) * 0.45;
+          const td = getTerrainData(x, z, holeIdx);
+          if (row === 0 && !isPlayableSurface(td.surface) && td.height >= CONFIG.WORLD.WATER_LEVEL + 0.35 && s % 3 === 0) {
+            ropePts.push({ x: hole.pin.x + Math.sin(ang) * (rad - 0.8), y: td.height, z: hole.pin.z + Math.cos(ang) * (rad - 0.8) });
+          }
+          if (rand() < (row === 0 ? 0.92 : 0.76)) {
+            tryAddSpectator(x, z, hole.pin.x, hole.pin.z, 'GREEN', 1.15);
+          }
+        }
+        if (row === 0) addRopeRun(ropePts);
+      }
+
+      const count = candidates.length;
+      if (!count) return;
+
+      // Shared low-poly spectator geometries (fast instanced rendering for hundreds of fans)
+      const legsGeo = new THREE.CylinderGeometry(0.14, 0.12, 0.78, 7);
+      legsGeo.translate(0, 0.39, 0);
+      const torsoGeo = new THREE.CylinderGeometry(0.19, 0.15, 0.62, 8);
+      torsoGeo.translate(0, 1.08, 0);
+      const headGeo = new THREE.SphereGeometry(0.135, 8, 8);
+      headGeo.translate(0, 1.54, 0);
+      const hatGeo = new THREE.CylinderGeometry(0.21, 0.22, 0.04, 8);
+      hatGeo.translate(0, 1.63, 0.02);
+      const armGeo = new THREE.CylinderGeometry(0.045, 0.04, 0.52, 6);
+      armGeo.translate(0, -0.22, 0);
+
+      const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.04 });
+      const legsMesh = new THREE.InstancedMesh(legsGeo, baseMat, count);
+      const torsoMesh = new THREE.InstancedMesh(torsoGeo, baseMat, count);
+      const headMesh = new THREE.InstancedMesh(headGeo, baseMat, count);
+      const hatMesh = new THREE.InstancedMesh(hatGeo, baseMat, count);
+      const leftArmMesh = new THREE.InstancedMesh(armGeo, baseMat, count);
+      const rightArmMesh = new THREE.InstancedMesh(armGeo, baseMat, count);
+
+      [legsMesh, torsoMesh, headMesh, hatMesh, leftArmMesh, rightArmMesh].forEach(m => {
+        m.castShadow = HI;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        courseGroup.add(m);
+      });
+
+      const shirtPalette = [
+        [0.02, 0.72, 0.48], // crimson
+        [0.58, 0.70, 0.45], // royal blue
+        [0.13, 0.85, 0.52], // tournament gold
+        [0.36, 0.58, 0.34], // masters green
+        [0.00, 0.00, 0.92], // crisp white
+        [0.54, 0.65, 0.56], // sky blue
+        [0.08, 0.82, 0.52], // coral orange
+        [0.78, 0.45, 0.46]  // plum
+      ];
+      const pantPalette = [
+        [0.10, 0.25, 0.68], // khaki
+        [0.60, 0.35, 0.22], // navy
+        [0.00, 0.00, 0.86], // white slacks
+        [0.60, 0.08, 0.32], // charcoal
+        [0.08, 0.22, 0.45]  // stone
+      ];
+      const skinPalette = [
+        [0.07, 0.48, 0.76],
+        [0.06, 0.45, 0.62],
+        [0.06, 0.42, 0.44],
+        [0.05, 0.38, 0.28],
+        [0.08, 0.52, 0.82]
+      ];
+
+      candidates.forEach((c, i) => {
+        const hScale = 0.90 + c.r1 * 0.22;
+        const wScale = 0.92 + c.r2 * 0.22;
+        c.hScale = hScale;
+        c.wScale = wScale;
+
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, c.yaw, 0);
+        dummy.scale.set(wScale, hScale, wScale);
+        dummy.updateMatrix();
+
+        legsMesh.setMatrixAt(i, dummy.matrix);
+        torsoMesh.setMatrixAt(i, dummy.matrix);
+        headMesh.setMatrixAt(i, dummy.matrix);
+
+        // ~65% wear a golf cap or sun hat
+        if (c.r3 > 0.35) {
+          hatMesh.setMatrixAt(i, dummy.matrix);
+        } else {
+          dummy.scale.set(0.001, 0.001, 0.001);
+          dummy.updateMatrix();
+          hatMesh.setMatrixAt(i, dummy.matrix);
+        }
+
+        const sc = shirtPalette[Math.floor(c.r1 * shirtPalette.length)];
+        const pc = pantPalette[Math.floor(c.r2 * pantPalette.length)];
+        const sk = skinPalette[Math.floor(c.r3 * skinPalette.length)];
+        const hc = shirtPalette[Math.floor(((c.r1 + c.r3) % 1) * shirtPalette.length)];
+
+        torsoMesh.setColorAt(i, tint.setHSL(sc[0], sc[1], sc[2]).convertSRGBToLinear());
+        legsMesh.setColorAt(i, tint.setHSL(pc[0], pc[1], pc[2]).convertSRGBToLinear());
+        headMesh.setColorAt(i, tint.setHSL(sk[0], sk[1], sk[2]).convertSRGBToLinear());
+        hatMesh.setColorAt(i, tint.setHSL(hc[0], hc[1], Math.min(0.92, hc[2] + 0.15)).convertSRGBToLinear());
+        leftArmMesh.setColorAt(i, tint.setHSL(sc[0], sc[1], sc[2]).convertSRGBToLinear());
+        rightArmMesh.setColorAt(i, tint.setHSL(sc[0], sc[1], sc[2]).convertSRGBToLinear());
+      });
+
+      galleryData = { candidates, legsMesh, torsoMesh, headMesh, hatMesh, leftArmMesh, rightArmMesh };
+      updateGalleryAnimation(0);
+    }
+
+    function updateGalleryAnimation(nowSec) {
+      if (!galleryData) return;
+      const { candidates, torsoMesh, headMesh, hatMesh, leftArmMesh, rightArmMesh } = galleryData;
+      const isCheering = nowSec < galleryCheerUntil;
+      const lookTarget = state.ballPos;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const c = candidates[i];
+        const distToBall = Math.hypot(lookTarget.x - c.x, lookTarget.z - c.z);
+        // Spectators within 95 yards subtly turn to track the ball
+        let targetYaw = c.yaw;
+        if (distToBall < 95 && distToBall > 0.5) {
+          const ballYaw = Math.atan2(lookTarget.x - c.x, lookTarget.z - c.z);
+          let diff = Math.atan2(Math.sin(ballYaw - c.yaw), Math.cos(ballYaw - c.yaw));
+          diff = Math.max(-0.85, Math.min(0.85, diff));
+          targetYaw = c.yaw + diff;
+        }
+
+        const cheerBoost = isCheering && distToBall < 65 ? 1 : 0;
+        const bob = cheerBoost
+          ? Math.abs(Math.sin(nowSec * 9.5 + c.phase)) * 0.14
+          : Math.sin(nowSec * 2.1 + c.phase) * 0.018;
+
+        dummy.position.set(c.x, c.y + bob, c.z);
+        dummy.rotation.set(0, targetYaw, 0);
+        dummy.scale.set(c.wScale, c.hScale, c.wScale);
+        dummy.updateMatrix();
+        torsoMesh.setMatrixAt(i, dummy.matrix);
+        headMesh.setMatrixAt(i, dummy.matrix);
+        if (c.r3 > 0.35) hatMesh.setMatrixAt(i, dummy.matrix);
+
+        // Arms: relaxed at sides, clapping after shots, or raised cheering on hole-out
+        const armRaise = cheerBoost
+          ? 2.45 + Math.sin(nowSec * 12 + c.phase) * 0.25
+          : (state.phase === 'AIMING' && state.stroke > 1 && distToBall < 45 ? 0.55 + Math.sin(nowSec * 14 + c.phase) * 0.22 : 0.14);
+        const armInward = cheerBoost ? -0.18 : (armRaise > 0.3 ? 0.42 : 0.06);
+
+        const sinY = Math.sin(targetYaw), cosY = Math.cos(targetYaw);
+        const shoulderY = c.y + bob + 1.32 * c.hScale;
+        const shoulderOff = 0.22 * c.wScale;
+
+        // Left arm
+        dummy.position.set(c.x - cosY * shoulderOff, shoulderY, c.z + sinY * shoulderOff);
+        dummy.rotation.set(-armRaise * 0.35, targetYaw, armRaise + armInward);
+        dummy.scale.set(c.wScale, c.hScale, c.wScale);
+        dummy.updateMatrix();
+        leftArmMesh.setMatrixAt(i, dummy.matrix);
+
+        // Right arm
+        dummy.position.set(c.x + cosY * shoulderOff, shoulderY, c.z - sinY * shoulderOff);
+        dummy.rotation.set(-armRaise * 0.35, targetYaw, -(armRaise + armInward));
+        dummy.scale.set(c.wScale, c.hScale, c.wScale);
+        dummy.updateMatrix();
+        rightArmMesh.setMatrixAt(i, dummy.matrix);
+      }
+
+      torsoMesh.instanceMatrix.needsUpdate = true;
+      headMesh.instanceMatrix.needsUpdate = true;
+      hatMesh.instanceMatrix.needsUpdate = true;
+      leftArmMesh.instanceMatrix.needsUpdate = true;
+      rightArmMesh.instanceMatrix.needsUpdate = true;
+    }
+
     let birds = [];
     function buildScenery(holeIdx) {
       const hole = COURSES[holeIdx];
@@ -2121,6 +2453,7 @@
         p.setY(1, flap); p.setY(5, flap); p.needsUpdate = true;
       });
       if (state.phase !== 'FLIGHT') refreshNearGrass();
+      updateGalleryAnimation(now * 0.001);
     }
 
     function applyGraphics() {
@@ -2509,6 +2842,7 @@
       }
       instanced(bladeGeo, bladeMat, blades).receiveShadow = true;
       buildScenery(holeIdx);
+      buildGallery(holeIdx);
       applyTimeOfDay(holeIdx);
       grassKey = '';
 
@@ -4391,6 +4725,7 @@
       else if (diff === 2) term = 'DOUBLE BOGEY';
       else term = `+${diff}`;
 
+      galleryCheerUntil = performance.now() * 0.001 + 3.2;
       showCallout(term, `HOLE ${rPos + 1} COMPLETE IN ${finalStrokes}`);
       commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup');
       state.phase = 'HOLE_OUT';
