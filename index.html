@@ -2203,6 +2203,7 @@
       if (list.length) instanced(bladeGeo, new THREE.MeshLambertMaterial(), list);
     }
 
+    const ARROW_TIME = { value: 0 };
     function buildCourseVisuals(holeIdx) {
       while (courseGroup.children.length > 0) {
         const obj = courseGroup.children[0];
@@ -2326,7 +2327,7 @@
       const gridLines = new THREE.LineSegments(gridGeo, gridMat);
       greenGridGroup.userData.gridMat = gridMat;
       greenGridGroup.add(gridLines);
-      const arrows = [], n = new THREE.Vector3();
+      const arrows = [], flow = [], n = new THREE.Vector3();
       const at = (x, z) => [x, getTerrainData(x, z, holeIdx).height + 0.07, z];
       for (let ox = -12; ox <= 12; ox += 6) for (let oz = -12; oz <= 12; oz += 6) {
         const x = hole.pin.x + ox + 1.5, z = hole.pin.z + oz + 1.5;
@@ -2336,12 +2337,25 @@
         if (g / n.y < 0.0035) continue; // nearly level: no arrow
         const dx = n.x / g, dz = n.z / g; // local downhill
         const tip = at(x + dx * 0.8, z + dz * 0.8);
+        const travel = Math.min(1.4, 0.5 + g / n.y * 9); // steeper = drifts farther
+        for (let v = 0; v < 6; v++) flow.push(dx * travel, dz * travel);
         arrows.push(...at(x - dx * 0.8, z - dz * 0.8), ...tip);
         [-1, 1].forEach(k => arrows.push(...tip, ...at(x + dx * 0.25 - dz * 0.4 * k, z + dz * 0.25 + dx * 0.4 * k)));
       }
       const arrowGeo = new THREE.BufferGeometry();
       arrowGeo.setAttribute('position', new THREE.Float32BufferAttribute(arrows, 3));
       const arrowMat = new THREE.LineBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.0 });
+      arrowGeo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
+      arrowMat.onBeforeCompile = shader => {
+        shader.uniforms.uFlowTime = ARROW_TIME;
+        shader.vertexShader = 'attribute vec2 aFlow;\nuniform float uFlowTime;\nvarying float vFade;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          float phase = fract(uFlowTime * 0.5);
+          transformed.xz += aFlow * (phase - 0.5);
+          vFade = 0.25 + 0.75 * sin(phase * 3.14159265);`);
+        shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace(
+          'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse, opacity * vFade );');
+      };
       greenGridGroup.userData.arrowMat = arrowMat;
       greenGridGroup.add(new THREE.LineSegments(arrowGeo, arrowMat));
       courseGroup.add(greenGridGroup);
@@ -5101,6 +5115,7 @@
       requestAnimationFrame(gameLoop);
       const rawDt = (now - lastFrameTime) / 1000;
       lastFrameTime = now;
+      ARROW_TIME.value = now / 1000;
       const dt = Math.min(CONFIG.WORLD.MAX_FRAME_DT, rawDt);
 
       // Aiming rotation (A/D or Left/Right Arrows)
