@@ -622,6 +622,8 @@
     #announcer-caption.show{opacity:1;transform:translateX(-50%) translateY(0)}
     #announcer-caption .broadcast-tag{display:block;color:#facc15;font-size:9px;letter-spacing:.16em;font-weight:900;margin-bottom:3px;text-transform:uppercase}
     #announcer-caption.show{opacity:1}
+    .commentator-select { cursor: pointer; font-family: inherit; }
+    .commentator-select option { background: #173024; color: #fff; }
   </style>
 </head>
 <body>
@@ -668,7 +670,7 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
-      <button class="arcade-btn" id="btn-announcer" title="Click: switch commentator (Augusta/Irish Dave/Tin Cup/Playground) · Shift+Click: enable/disable commentary">🎙 Augusta</button>
+      <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta</option><option value="IRISH_DAVE">🎙 Irish Dave</option><option value="TIN_CUP">🎙 Tin Cup</option><option value="PLAYGROUND">🎙 Playground</option><option value="OFF">🎙 Off</option></select>
       <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
@@ -761,6 +763,10 @@
               <label><input type="radio" name="golfer-hand" value="RIGHT" checked><span>Right</span></label>
               <label><input type="radio" name="golfer-hand" value="LEFT"><span>Left</span></label>
             </div>
+          </div>
+          <div class="setup-box" style="grid-column:1/-1;">
+            <label class="setup-label" for="setup-commentator">Commentator</label>
+            <select class="arcade-btn commentator-select" id="setup-commentator" style="display:block;width:100%;"><option value="AUGUSTA">Augusta</option><option value="IRISH_DAVE">Irish Dave</option><option value="TIN_CUP">Tin Cup</option><option value="PLAYGROUND">Playground</option><option value="OFF">Off</option></select>
           </div>
         </div>
         <div class="course-carousel-header">
@@ -7446,18 +7452,14 @@
     }
 
     function syncAnnouncerButton() {
-      const btn = document.getElementById('btn-announcer');
-      if (!btn) return;
-      const toneLabel = { AUGUSTA: 'Augusta', IRISH_DAVE: 'Irish Dave', TIN_CUP: 'Tin Cup', PLAYGROUND: 'Playground' }[broadcastCfg.tone] || 'Augusta';
-      btn.textContent = broadcastCfg.enabled ? `🎙 ${toneLabel}` : '🎙 Off';
-      btn.title = 'Click: switch commentator (Augusta/Irish Dave/Tin Cup/Playground) · Shift+Click: toggle commentary';
+      const value = broadcastCfg.enabled ? (BROADCAST_TONES.includes(broadcastCfg.tone) ? broadcastCfg.tone : 'AUGUSTA') : 'OFF';
+      document.querySelectorAll('.commentator-select').forEach(sel => { sel.value = value; });
       const voiceBtn = document.getElementById('btn-announcer-voice');
       if (voiceBtn) {
         voiceBtn.textContent = broadcastCfg.voiceFallback ? '🔊 Voice On' : '🔇 Voice Off';
         voiceBtn.title = 'Toggle spoken announcer voice; captions remain available';
         voiceBtn.setAttribute('aria-pressed', String(!!broadcastCfg.voiceFallback));
       }
-      btn.setAttribute('aria-pressed', String(!!broadcastCfg.enabled));
     }
 
     function duckAmbience(factor = 0.3, holdMs = 2400) {
@@ -7683,16 +7685,9 @@
       flushBroadcastQueue();
     }
 
-    function toggleAnnouncer(toggleEnabled = false) {
-      if (!toggleEnabled && broadcastCfg.enabled) {
-        const idx = BROADCAST_TONES.indexOf(broadcastCfg.tone);
-        broadcastCfg.tone = BROADCAST_TONES[(idx + 1) % BROADCAST_TONES.length];
-        saveBroadcastCfg();
-        syncAnnouncerButton();
-        showCallout('COMMENTATOR', broadcastCfg.tone.replace('_', ' '));
-        return;
-      }
-      broadcastCfg.enabled = !broadcastCfg.enabled;
+    function setCommentator(value) {
+      broadcastCfg.enabled = value !== 'OFF';
+      if (broadcastCfg.enabled) broadcastCfg.tone = value;
       saveBroadcastCfg();
       if (!broadcastCfg.enabled) {
         broadcastState.queue = [];
@@ -9384,9 +9379,18 @@
       openScorecardModal(false);
     });
 
-    document.getElementById('btn-announcer').addEventListener('click', e => {
-      e.currentTarget.blur();
-      toggleAnnouncer(e.shiftKey);
+    document.querySelectorAll('.commentator-select').forEach(sel => {
+      // Keep arrows/space from steering the game, and keep the phone menu open while choosing.
+      sel.addEventListener('keydown', e => e.stopPropagation());
+      sel.addEventListener('click', e => e.stopPropagation());
+      sel.addEventListener('change', () => {
+        sel.blur();
+        setCommentator(sel.value);
+        if (sel.id === 'hud-commentator') {
+          document.getElementById('top-hud').classList.remove('menu-open');
+          showCallout('COMMENTATOR', sel.options[sel.selectedIndex].text.replace('🎙 ', ''));
+        }
+      });
     });
     document.getElementById('btn-announcer-voice').addEventListener('click', e => {
       e.currentTarget.blur();
