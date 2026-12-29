@@ -3778,10 +3778,10 @@
     // TV BROADCAST + STINGER ENGINE
     // =========================================================================
     const BROADCAST_KEY = 'turboTurfBroadcast_v1';
-    const BROADCAST_TONES = ['DRY_WIT', 'TOUR_BOOTH', 'ARCADE'];
+    const BROADCAST_TONES = ['TOUR_BOOTH', 'ARCADE', 'DRY_WIT'];
 
     const broadcastCfg = (() => {
-      const def = { enabled: true, tone: 'DRY_WIT', voiceFallback: true };
+      const def = { enabled: true, tone: 'TOUR_BOOTH', voiceFallback: true };
       try {
         const saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
         if (saved && typeof saved === 'object') return { ...def, ...saved };
