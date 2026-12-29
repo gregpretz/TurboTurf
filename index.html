@@ -3823,122 +3823,321 @@
         tee: [
           ['BOOTH', 'Hole {holeNum}, par {par} at {course}. Grip it and pretend you meant it.'],
           ['COLOR', '{windPhrase} on {holeName}. Fresh hole, same excuses.'],
-          ['BOOTH', '{holeName}. The fairway is the green stripe—just in case you forgot.']
+          ['BOOTH', '{holeName}. The fairway is the green stripe—just in case you forgot.'],
+          ['COLOR', '{holeType} opener at {holeName}. Try to keep the trees out of the highlight reel.'],
+          ['BOOTH', 'Teeing off on {holeName}. Confidence is free; accuracy costs extra.'],
+          ['COLOR', 'A {windShort} breeze greets you on {holeName}. Bold choice.']
         ],
         bomb: [
           ['BOOTH', 'Tracer reads {dist} yards. That ball owes someone an apology.'],
-          ['COLOR', '{dist} yards? Even the rangefinder looked embarrassed.']
+          ['COLOR', '{dist} yards? Even the rangefinder looked embarrassed.'],
+          ['BOOTH', 'Big {club} number: {dist} yards. Now let us see what you do with the second one.'],
+          ['COLOR', '{dist} downrange. At least the GPS got a workout.']
         ],
         green: [
           ['BOOTH', 'Safely aboard from {dist} out. Technically a GIR.'],
-          ['COLOR', 'On the dance floor. Try not to three-putt the drama.']
+          ['COLOR', 'On the dance floor. Try not to three-putt the drama.'],
+          ['BOOTH', 'Green in regulation—the caddie union is shocked.'],
+          ['COLOR', 'Center-cut putting surface. Time to negotiate with the slope.']
         ],
         stiff: [
           ['COLOR', '{remFt} feet left. Stop it—that is aggressively polite.'],
-          ['BOOTH', 'Snuggled right up to it. Tap-in city.']
+          ['BOOTH', 'Snuggled right up to it. Tap-in city.'],
+          ['COLOR', 'Inside {remFt} feet. Even I could make this—probably.'],
+          ['BOOTH', 'Darted to {remFt} feet. No need to read the grain twice.']
         ],
         sand: [
           ['COLOR', 'Beach day at {holeName}. Hope you packed a rake.'],
-          ['BOOTH', 'Into the bunker. The scorecard just sighed.']
+          ['BOOTH', 'Into the bunker. The scorecard just sighed.'],
+          ['COLOR', 'Unscheduled resort stop. Splash it out and keep moving.'],
+          ['BOOTH', 'Found the silica. At least the lighting is nice.']
         ],
         rough: [
           ['COLOR', 'Into the salad. Great lie if you are a rabbit.'],
-          ['BOOTH', 'Thick rough. Time to muscle a {club} and pray.']
+          ['BOOTH', 'Thick rough. Time to muscle a {club} and pray.'],
+          ['COLOR', 'Deep clover on {holeName}. Hack it back to civilization.'],
+          ['BOOTH', 'Tall grass tax applied. Advil is in the bag.']
         ],
         water: [
           ['BOOTH', 'Splashdown. The fish say thank you.'],
-          ['COLOR', 'That ball has retired to a life at sea.']
+          ['COLOR', 'That ball has retired to a life at sea.'],
+          ['BOOTH', 'Direct deposit into the hazard. Drop and smile.'],
+          ['COLOR', 'Zero bounce, maximum ripple. Classic aquatic golf.']
         ],
         ob: [
           ['BOOTH', 'Out of bounds. Different zip code, same penalty.'],
-          ['COLOR', 'Fore—and I mean the next county over.']
+          ['COLOR', 'Fore—and I mean the next county over.'],
+          ['BOOTH', 'Cleared the property line with authority. Reload.'],
+          ['COLOR', 'That one is commuting now. Stroke and distance.']
         ],
         lip: [
           ['COLOR', 'Lip out. The cup politely declined.'],
-          ['BOOTH', 'Around the rim and out. Cruel, yet deeply on-brand.']
+          ['BOOTH', 'Around the rim and out. Cruel, yet deeply on-brand.'],
+          ['COLOR', '359 degrees of heartbreak.'],
+          ['BOOTH', 'Painted the edge and spat it back. Pure theater.']
         ],
         short: [
           ['COLOR', '{remFt} feet short. Never up, never in.'],
-          ['BOOTH', 'Left it on the doorstep. Classic.']
+          ['BOOTH', 'Left it on the doorstep. Classic.'],
+          ['COLOR', 'Died {remFt} feet shy. The hole did not come to you.'],
+          ['BOOTH', 'Soft hands, softer finish.']
         ],
         wild: [
           ['COLOR', 'Interesting {shape} line. Very artistic.'],
-          ['BOOTH', 'That one had opinions of its own.']
+          ['BOOTH', 'That one had opinions of its own.'],
+          ['COLOR', 'Taking the scenic route with a {shape}.'],
+          ['BOOTH', 'Bold geometry. Not sure the architect signed off on it.']
         ],
         power: [
           ['COLOR', 'Over {power}%—swinging right out of the spikes.'],
-          ['BOOTH', 'Easy tempo. You are not hitting a 2-iron out of a phone booth.']
+          ['BOOTH', 'Easy tempo. You are not hitting a 2-iron out of a phone booth.'],
+          ['COLOR', '{power}% effort, {shape} consequences.'],
+          ['BOOTH', 'Chasing distance again? The hat stayed on, at least.']
         ],
         ace: [
           ['BOOTH', 'HOLE IN ONE! Someone check that ball for magnets.'],
-          ['COLOR', 'Ace on {holeName}. Drinks are officially on the booth.']
+          ['COLOR', 'Ace on {holeName}. Drinks are officially on the booth.'],
+          ['BOOTH', 'One swing, zero drama. Frame the card.']
         ],
         eagle: [
           ['BOOTH', 'Eagle in {strokes}. Who have you been paying?'],
-          ['COLOR', 'Under-par fireworks. Put that on the fridge.']
+          ['COLOR', 'Under-par fireworks. Put that on the fridge.'],
+          ['BOOTH', 'Two under on {holeName}. Quietly flexing.']
         ],
         birdie: [
           ['BOOTH', 'Birdie in {strokes}. Respectable—don’t let it go to your head.'],
-          ['COLOR', 'Circle that number and move on.']
+          ['COLOR', 'Circle that number and move on.'],
+          ['BOOTH', 'Red figure on the board ({scoreRel}). Enjoy the moment.'],
+          ['COLOR', 'Clean birdie. Try to act like you have been there before.']
         ],
         par: [
           ['BOOTH', 'Par. Your accountant would be thrilled.'],
-          ['COLOR', 'Nothing to see here. Clean, quiet, forgettable.']
+          ['COLOR', 'Nothing to see here. Clean, quiet, forgettable.'],
+          ['BOOTH', 'Steady {parWord} on {holeName}.'],
+          ['COLOR', 'Median golf at peak efficiency.']
         ],
         bogey: [
           ['COLOR', 'Bogey. Blame the {windShort} breeze and walk briskly.'],
-          ['BOOTH', 'One over. We have all been there.']
+          ['BOOTH', 'One over. We have all been there.'],
+          ['COLOR', 'Boxed {strokes}. On to the next tee.'],
+          ['BOOTH', 'A modest donation to the field.']
         ],
         blowup: [
           ['COLOR', '{strokes} strokes. Let us just call that course research.'],
-          ['BOOTH', 'I have stopped counting. The pencil is tired.']
+          ['BOOTH', 'I have stopped counting. The pencil is tired.'],
+          ['COLOR', 'Big number on {holeName} ({scoreRel}). Shred the evidence.'],
+          ['BOOTH', 'We are going to need a commercial break to recover.']
         ],
         mulligan: [
           ['BOOTH', 'Mulligan invoked. The broadcast saw nothing.'],
-          ['COLOR', 'Do-over. Very dignified.']
+          ['COLOR', 'Do-over. Very dignified.'],
+          ['BOOTH', 'Executive veto on that last swing.']
         ]
       },
       TOUR_BOOTH: {
-        tee:      [['BOOTH', 'Opening tee shot on {holeName}, par {par}. {windPhrase}.']],
-        bomb:     [['BOOTH', 'Massive drive—{dist} yards down the corridor.']],
-        green:    [['BOOTH', 'Clean approach onto the putting surface.']],
-        stiff:    [['BOOTH', 'Dialed in to {remFt} feet. Superb proximity.']],
-        sand:     [['BOOTH', 'Short-sided in the greenside bunker.']],
-        rough:    [['BOOTH', 'Into the primary cut. Control is the priority.']],
-        water:    [['BOOTH', 'In the hazard. Penalty drop coming up.']],
-        ob:       [['BOOTH', 'Ball lost out of bounds. Stroke and distance.']],
-        lip:      [['BOOTH', 'Burned the edge—that one stayed out.']],
-        short:    [['BOOTH', 'Came up {remFt} feet shy of the cup.']],
-        wild:     [['BOOTH', 'Off-line start with some {shape} movement.']],
-        power:    [['BOOTH', 'Aggressive turn at {power}%—balance suffered.']],
-        ace:      [['BOOTH', 'Unbelievable—a hole-in-one on {holeName}!']],
-        eagle:    [['BOOTH', 'Two under for the hole. Sensational golf.']],
-        birdie:   [['BOOTH', 'Converts for birdie in {strokes}.']],
-        par:      [['BOOTH', 'Steady par save.']],
-        bogey:    [['BOOTH', 'Drops a shot for bogey.']],
-        blowup:   [['BOOTH', 'A tough finish in {strokes}.']],
-        mulligan: [['BOOTH', 'Replay granted under casual rules.']]
+        tee: [
+          ['BOOTH', 'Opening tee shot on {holeName}, par {par}. {windPhrase}.'],
+          ['COLOR', 'First swing of the hole with a {windShort} wind in play.'],
+          ['BOOTH', 'Set over the ball on {holeName}—looking to start cleanly.'],
+          ['COLOR', 'A {holeType} test here at {course}; discipline off the tee matters.']
+        ],
+        bomb: [
+          ['BOOTH', 'Massive drive—{dist} yards down the corridor.'],
+          ['COLOR', 'Tour-caliber carry from the {club}, touching {dist} yards.'],
+          ['BOOTH', 'Crushed {dist} yards into a prime position.'],
+          ['COLOR', 'Full compression—{dist} yards on the tracer.']
+        ],
+        green: [
+          ['BOOTH', 'Clean approach onto the putting surface.'],
+          ['COLOR', 'Solid green in regulation; good look coming up.'],
+          ['BOOTH', 'Right on the carpet from {dist} yards.'],
+          ['COLOR', 'Smart yardage management—ball is safely on the green.']
+        ],
+        stiff: [
+          ['BOOTH', 'Dialed in to {remFt} feet. Superb proximity.'],
+          ['COLOR', 'Pin-seeker—inside {remFt} feet for a real chance.'],
+          ['BOOTH', 'Flagstick was in play the whole way; {remFt} feet left.'],
+          ['COLOR', 'Textbook distance control.']
+        ],
+        sand: [
+          ['BOOTH', 'Short-sided in the greenside bunker.'],
+          ['COLOR', 'Caught the sand—up-and-down save is the mission now.'],
+          ['BOOTH', 'Into the trap; needs a crisp explosion to save {parWord}.'],
+          ['COLOR', 'Bunker test on {holeName}.']
+        ],
+        rough: [
+          ['BOOTH', 'Into the primary cut. Control is the priority.'],
+          ['COLOR', 'Thick lie in the rough—watch for flyers with the {club}.'],
+          ['BOOTH', 'Drifted just off the short grass.'],
+          ['COLOR', 'Recovering from the rough here.']
+        ],
+        water: [
+          ['BOOTH', 'In the hazard. Penalty drop coming up.'],
+          ['COLOR', 'Came up short of the carry—wet ball on {holeName}.'],
+          ['BOOTH', 'Water takes that one; regrouping for the drop.'],
+          ['COLOR', 'Hazard penalty assessed.']
+        ],
+        ob: [
+          ['BOOTH', 'Ball lost out of bounds. Stroke and distance.'],
+          ['COLOR', 'Missed well right/left—back to the previous spot.'],
+          ['BOOTH', 'Out of bounds on {holeName}.']
+        ],
+        lip: [
+          ['BOOTH', 'Burned the edge—that one stayed out.'],
+          ['COLOR', 'Had the line, just a touch too much pace.'],
+          ['BOOTH', 'Rattled the collar and refused to drop.'],
+          ['COLOR', 'Agonizingly close on the lip.']
+        ],
+        short: [
+          ['BOOTH', 'Came up {remFt} feet shy of the cup.'],
+          ['COLOR', 'Left the putt {remFt} feet short—never threatened the hole.'],
+          ['BOOTH', 'Just lacked the conviction to reach the edge.']
+        ],
+        wild: [
+          ['BOOTH', 'Off-line start with some {shape} movement.'],
+          ['COLOR', 'Started outside the target with a noticeable {shape}.'],
+          ['BOOTH', 'Fighting the {shape} off the face.']
+        ],
+        power: [
+          ['BOOTH', 'Really going after it there.'],
+          ['COLOR', 'Stepped on it at {power}% and lost a bit of control.'],
+          ['BOOTH', 'Let that one loose at {power}%.']
+        ],
+        ace: [
+          ['BOOTH', 'Unbelievable—a hole-in-one on {holeName}!'],
+          ['COLOR', 'Straight in the jar! A moment for the ages at {course}.'],
+          ['BOOTH', 'Ace! The gallery erupts on {holeName}.']
+        ],
+        eagle: [
+          ['BOOTH', 'Two under for the hole. Sensational golf.'],
+          ['COLOR', 'Eagle carded in {strokes}—huge momentum swing.'],
+          ['BOOTH', 'Clinical execution for an eagle on {holeName}.']
+        ],
+        birdie: [
+          ['BOOTH', 'Converts for birdie in {strokes}.'],
+          ['COLOR', 'Takes advantage of the hole for a birdie.'],
+          ['BOOTH', 'Sharp putting yields a birdie ({scoreRel}).'],
+          ['COLOR', 'Moves into red figures on {holeName}.']
+        ],
+        par: [
+          ['BOOTH', 'Steady par save.'],
+          ['COLOR', 'Nothing flashy, just {parWord} in {strokes}.'],
+          ['BOOTH', 'Pars {holeName} and keeps the round tidy.'],
+          ['COLOR', 'Solid, workmanlike par.']
+        ],
+        bogey: [
+          ['BOOTH', 'Drops a shot for bogey.'],
+          ['COLOR', 'Bogey in {strokes}—shake it off heading to the next tee.'],
+          ['BOOTH', 'One over on {holeName} ({scoreRel}).']
+        ],
+        blowup: [
+          ['BOOTH', 'A tough finish in {strokes}.'],
+          ['COLOR', 'Big number on the card ({scoreRel}); time to reset.'],
+          ['BOOTH', 'Carded {strokes} on {holeName}.']
+        ],
+        mulligan: [
+          ['BOOTH', 'Replay granted under casual rules.'],
+          ['COLOR', 'Taking a fresh look at that shot.']
+        ]
       },
       ARCADE: {
-        tee:      [['BOOTH', 'LOCKED IN! {holeName} — SEND IT!']],
-        bomb:     [['COLOR', 'TURBO CARRY! {dist} YARDS!']],
-        green:    [['BOOTH', 'GREEN IN REG!']],
-        stiff:    [['COLOR', 'LASER! {remFt} FT TO PAYDAY!']],
-        sand:     [['COLOR', 'SAND TRAP!']],
-        rough:    [['COLOR', 'WEED WHACKER TIME!']],
-        water:    [['BOOTH', 'SPLASH PENALTY!']],
-        ob:       [['BOOTH', 'OUT OF BOUNDS!']],
-        lip:      [['COLOR', 'NO WAY! LIP OUT!']],
-        short:    [['COLOR', 'FEDERER TOUCH—TOO SOFT!']],
-        wild:     [['COLOR', 'MAX CURVE!']],
-        power:    [['BOOTH', 'REDLINE SWING!']],
-        ace:      [['BOOTH', 'ACE! TOTAL MELTDOWN!']],
-        eagle:    [['BOOTH', 'EAGLE! ARCADE GOLD!']],
-        birdie:   [['BOOTH', 'BIRDIE!']],
-        par:      [['BOOTH', 'PAR!']],
-        bogey:    [['BOOTH', 'BOGEY!']],
-        blowup:   [['BOOTH', 'ROUGH ONE! {strokes} STROKES!']],
-        mulligan: [['BOOTH', 'RESET!']]
+        tee: [
+          ['BOOTH', 'LOCKED IN! {holeName} — SEND IT!'],
+          ['COLOR', 'PAR {par} LAUNCH! {windPhrase}!'],
+          ['BOOTH', 'GREEN LIGHT ON {holeName}!'],
+          ['COLOR', 'TIME TO RIP THE {club}!']
+        ],
+        bomb: [
+          ['COLOR', 'TURBO CARRY! {dist} YARDS!'],
+          ['BOOTH', 'NUCLEAR DRIVE! {dist} YD!'],
+          ['COLOR', '{dist} YARDS OF PURE HEAT!'],
+          ['BOOTH', 'TRACER ON FIRE! {dist} YD!']
+        ],
+        green: [
+          ['BOOTH', 'GREEN IN REG!'],
+          ['COLOR', 'SAFE ON THE CARPET!'],
+          ['BOOTH', 'GIR LOCKED!'],
+          ['COLOR', 'DANCE FLOOR UNLOCKED!']
+        ],
+        stiff: [
+          ['COLOR', 'LASER! {remFt} FT TO PAYDAY!'],
+          ['BOOTH', 'PIN-HIGH HEAT! {remFt} FT!'],
+          ['COLOR', 'SURGICAL! {remFt} FT LEFT!']
+        ],
+        sand: [
+          ['COLOR', 'SAND TRAP!'],
+          ['BOOTH', 'BUNKER ALERT!'],
+          ['COLOR', 'DEEP BEACH!']
+        ],
+        rough: [
+          ['COLOR', 'WEED WHACKER TIME!'],
+          ['BOOTH', 'HEAVY ROUGH!'],
+          ['COLOR', 'JUNGLE MODE!']
+        ],
+        water: [
+          ['BOOTH', 'SPLASH PENALTY!'],
+          ['COLOR', 'SUBMARINE! +1!'],
+          ['BOOTH', 'LAKE TAX!']
+        ],
+        ob: [
+          ['BOOTH', 'OUT OF BOUNDS!'],
+          ['COLOR', 'PAST THE FENCE!'],
+          ['BOOTH', 'NO-FLY ZONE!']
+        ],
+        lip: [
+          ['COLOR', 'NO WAY! LIP OUT!'],
+          ['BOOTH', 'RIM JOB! SO CLOSE!'],
+          ['COLOR', 'HEARTBREAKER ON THE EDGE!']
+        ],
+        short: [
+          ['COLOR', 'FEDERER TOUCH—TOO SOFT!'],
+          ['BOOTH', '{remFt} FT SHORT!'],
+          ['COLOR', 'NO GAS LEFT!']
+        ],
+        wild: [
+          ['COLOR', 'MAX CURVE!'],
+          ['BOOTH', '{shape} OVERDRIVE!'],
+          ['COLOR', 'BANANA BALL!']
+        ],
+        power: [
+          ['BOOTH', 'REDLINE SWING!'],
+          ['COLOR', '{power}% OVERCLOCKED!'],
+          ['BOOTH', 'MAX THROTTLE!']
+        ],
+        ace: [
+          ['BOOTH', 'ACE! TOTAL MELTDOWN!'],
+          ['COLOR', 'ONE-SHOT KO! HOLE IN ONE!'],
+          ['BOOTH', 'MAX SCORE ENERGY! ACE!']
+        ],
+        eagle: [
+          ['BOOTH', 'EAGLE! ARCADE GOLD!'],
+          ['COLOR', '-2 COMBO! EAGLE!'],
+          ['BOOTH', 'SOARING! EAGLE IN {strokes}!']
+        ],
+        birdie: [
+          ['BOOTH', 'BIRDIE!'],
+          ['COLOR', 'BIRDIE BONUS!'],
+          ['BOOTH', 'CHIRP! {strokes} STROKES!']
+        ],
+        par: [
+          ['BOOTH', 'PAR!'],
+          ['COLOR', 'EVEN STEVEN!'],
+          ['BOOTH', 'PAR STREAK!']
+        ],
+        bogey: [
+          ['BOOTH', 'BOGEY!'],
+          ['COLOR', '+1 ON THE BOARD!'],
+          ['BOOTH', 'SLIPPED TO {scoreRel}!']
+        ],
+        blowup: [
+          ['BOOTH', 'ROUGH ONE! {strokes} STROKES!'],
+          ['COLOR', 'TILT ALERT! {strokes} STROKES!'],
+          ['BOOTH', 'MELTDOWN ON {holeName}!']
+        ],
+        mulligan: [
+          ['BOOTH', 'RESET!'],
+          ['COLOR', 'UNDO BUTTON!']
+        ]
       }
     };
 
