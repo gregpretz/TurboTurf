@@ -443,7 +443,7 @@
       #club-panel .club-header span:first-child{display:none}
       #club-carry-label{font-size:13px}
       .club-step-btn{width:56px;height:48px;flex:none;font-size:18px}
-      #swipe-hint{display:block;position:fixed;left:0;right:0;top:30%;bottom:calc(80px + env(safe-area-inset-bottom));border-top:1px dashed rgba(255,255,255,.45);padding-top:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
+      #swipe-hint{display:block;position:fixed;left:0;right:0;top:40%;bottom:calc(80px + env(safe-area-inset-bottom));border-top:1px dashed rgba(255,255,255,.45);padding-top:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
       #swing-panel{left:calc(4px + env(safe-area-inset-left));right:auto;bottom:calc(86px + env(safe-area-inset-bottom));width:140px;padding:5px;pointer-events:none}
       #swing-canvas{width:128px;height:148px}
       #swing-readout{font-size:13px}
@@ -618,6 +618,8 @@
 
     .modal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;position:sticky;bottom:-18px;margin:0 -18px -18px;padding:10px 18px 14px;background:#0a1422;z-index:2}
     @media (max-width:700px),(max-height:500px){.modal-actions{bottom:-12px;margin:0 -12px -12px;padding:8px 12px 10px}}
+    #announcer-caption{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(86vw,440px);padding:8px 14px;border-radius:12px;background:rgba(8,16,28,.88);border:1px solid #facc15;color:#fff;font-size:14px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5}
+    #announcer-caption.show{opacity:1}
   </style>
 </head>
 <body>
@@ -664,6 +666,7 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
+      <button class="arcade-btn" id="btn-announcer" title="Mute / Unmute Audio (M)">🎙 Announcer</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
       <button class="arcade-btn warn" id="btn-restart" title="Restart from Course Selection">Restart</button>
       </div>
@@ -711,6 +714,7 @@
     </div>
   </div>
 
+  <div id="announcer-caption" aria-live="polite"></div>
   <div id="swipe-hint">Drag above this line to aim · swipe down then up here to swing</div>
 
   <!-- Bottom Right Swing Meter -->
@@ -3432,6 +3436,59 @@
       resetSwingMeterUI();
       saveRoundState();
       showCallout('MULLIGAN!', 'SHOT REPLAYED · NO PENALTY');
+      ('mulligan');
+    }
+
+    const LINES = {
+      tee: ["Grip it and pretend you meant it.", "Fresh hole, fresh excuses.", "No pressure. Only everyone is watching.", "Let's see what you've got. Gently.", "The fairway is the green stripe. Just saying."],
+      ace: ["HOLE IN ONE! Somebody check that ball for magnets!", "An ACE! Drinks are on you!"],
+      eagle: ["EAGLE! Who have you been paying?", "Eagle! Show-off!"],
+      birdie: ["Birdie! Look at you, being good at things.", "Tweet tweet! That's a birdie.", "Birdie! Frame that one."],
+      par: ["Par. Perfectly respectable. Yawn.", "Par. Your accountant would be proud.", "A par. Nothing to see here."],
+      bogey: ["Bogey. We've all been there. You, quite often.", "Just a bogey. Chin up.", "Bogey. Blame the wind."],
+      blowup: ["Let's just call that practice.", "I've stopped counting. The scorecard hasn't.", "Bold strategy. Lots of strokes."],
+      water: ["SPLOOSH! The fish say thank you.", "That ball has retired to a life at sea.", "Did you pack a snorkel?"],
+      ob: ["Out of bounds! Way out. Different postcode.", "That one's gone sightseeing.", "Fore! And I mean everybody!"],
+      sand: ["Beach day!", "Sand! Did you bring a bucket?", "Into the litter box it goes."],
+      rough: ["Into the salad.", "Lovely spot, if you're a rabbit.", "Have fun finding that."],
+      stiff: ["Ooh, that's snuggled right up to it!", "Tap-in city!", "Stop it. That's filthy."],
+      green: ["On the dance floor!", "Safely aboard. Well, well.", "Green! Even you look surprised."],
+      bomb: ["BOOM! That one left a vapor trail!", "Crushed it! The ball wants an apology."],
+      short: ["Did you putt that with a feather?", "Never up, never in!", "So close. Yet so not in."],
+      lip: ["LIP OUT! The hole said no thank you.", "Around and out! Cruel. Hilarious, but cruel."],
+      wild: ["Ooh, where's that going?", "That's got a mind of its own.", "Interesting line. Very artistic."],
+      power: ["Whoa, save some for later!", "Swinging out of your shoes!"],
+      mulligan: ["A mulligan. We saw nothing.", "Do-over! Very dignified."]
+    };
+    const ANNOUNCER_KEY = 'turboTurfAnnouncer';
+    let announcerOn = true, captionTimer = null;
+    const lastSaid = {};
+    try { announcerOn = localStorage.getItem(ANNOUNCER_KEY) !== 'off'; } catch {}
+
+    function commentate(event, chance = 1) {
+      if (!announcerOn || Math.random() > chance) return;
+      const pool = LINES[event].filter(l => l !== lastSaid[event]);
+      const line = lastSaid[event] = pool[Math.floor(Math.random() * pool.length)];
+      const cap = document.getElementById('announcer-caption');
+      cap.textContent = '🎙 ' + line;
+      cap.classList.add('show');
+      clearTimeout(captionTimer);
+      captionTimer = setTimeout(() => cap.classList.remove('show'), 3200);
+      if (sfx.muted || !window.speechSynthesis) return;
+      speechSynthesis.cancel(); // newest moment wins
+      const u = new SpeechSynthesisUtterance(line);
+      u.lang = 'en-US'; u.rate = 1.00; u.pitch = 0.75;
+      speechSynthesis.speak(u);
+    }
+
+    function toggleAnnouncer() {
+      announcerOn = !announcerOn;
+      try { localStorage.setItem(ANNOUNCER_KEY, announcerOn ? 'on' : 'off'); } catch {}
+      if (!announcerOn) {
+        window.speechSynthesis && speechSynthesis.cancel();
+        document.getElementById('announcer-caption').classList.remove('show');
+      }
+      document.getElementById('btn-announcer').textContent = announcerOn ? '🎙 Announcer' : '🎙 Off';
     }
 
     function loadHole(idx) {
@@ -3465,6 +3522,7 @@
       updateHUD();
       resetSwingMeterUI();
       saveRoundState();
+      commentate('tee');
     }
 
     function placePractice() {
@@ -3545,7 +3603,7 @@
 
     const swingScale = () => 230 / Math.max(110, Math.min(230, window.innerHeight * 0.28));
     let swingK = 1, swingKx = 1, swingPointer = null, aimDrag = null, lastGuide = -1, buzzed = false;
-    const SWING_ZONE = 0.3;
+    const SWING_ZONE = 0.4;
     const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 
     function resetSwingMeterUI() {
@@ -3758,6 +3816,8 @@
       }
 
       showCallout(label, subLabel);
+      if (isOverpower) commentate('power', 0.5);
+      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 0.6);
       swingReadout.textContent = `${label} (${displayPowerPct}%)`;
       swingInstruction.textContent = 'Ball in flight...';
 
@@ -4193,7 +4253,7 @@
         vel.x = (vx * c - vz * n) * 0.65;
         vel.z = (vx * n + vz * c) * 0.65;
         state.lipped = true;
-        if (!SIM) showCallout('LIP OUT!', 'TOO MUCH PACE');
+        if (!SIM) { showCallout('LIP OUT!', 'TOO MUCH PACE'); commentate('lip'); }
       }
       if (
         !FLAT && !state.lipped && distToCup <= CONFIG.WORLD.CUP_RADIUS &&
@@ -4245,6 +4305,15 @@
           showCallout(`${shotDistYds} YARDS`, `ON ${state.lie}${carryInfo}`);
         }
 
+        if (!state.practice) {
+          const left = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
+          if (club.isPutter) { if (left < 1.5) commentate('short', 0.7); }
+          else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', left <= 3 ? 1 : 0.6);
+          else if (state.lie === 'SAND') commentate('sand', 0.8);
+          else if (state.lie === 'ROUGH') commentate('rough', 0.4);
+          else if (shotDistYds >= 255) commentate('bomb', 0.8);
+        }
+
         aimAtPin();
         autoSelectClub();
         updateHUD();
@@ -4262,6 +4331,7 @@
       }
 
       showCallout(title, sub);
+      commentate(isWater ? 'water' : 'ob');
       state.stroke += 2; // 1 stroke played + 1 penalty stroke
       state.ballVel.set(0, 0, 0);
 
@@ -4319,6 +4389,7 @@
       else term = `+${diff}`;
 
       showCallout(term, `HOLE ${rPos + 1} COMPLETE IN ${finalStrokes}`);
+      commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup');
       state.phase = 'HOLE_OUT';
       updateHUD();
       const isLastHole = rPos >= state.activeHoleIndices.length - 1;
@@ -5041,6 +5112,8 @@
       openScorecardModal(false);
     });
 
+    document.getElementById('btn-announcer').addEventListener('click', e => { e.currentTarget.blur(); toggleAnnouncer(); });
+    if (!announcerOn) document.getElementById('btn-announcer').textContent = '🎙 Off';
     document.getElementById('btn-mulligan').addEventListener('click', e => { e.currentTarget.blur(); useMulligan(); });
     document.getElementById('btn-practice').addEventListener('click', e => { e.target.blur(); togglePractice(); });
 
