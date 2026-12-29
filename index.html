@@ -618,7 +618,9 @@
 
     .modal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;position:sticky;bottom:-18px;margin:0 -18px -18px;padding:10px 18px 14px;background:#0a1422;z-index:2}
     @media (max-width:700px),(max-height:500px){.modal-actions{bottom:-12px;margin:0 -12px -12px;padding:8px 12px 10px}}
-    #announcer-caption{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(86vw,440px);padding:8px 14px;border-radius:12px;background:rgba(8,16,28,.88);border:1px solid #facc15;color:#fff;font-size:14px;font-weight:700;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5}
+    #announcer-caption{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);width:max-content;max-width:min(88vw,520px);padding:10px 16px;border-radius:10px;background:linear-gradient(115deg,rgba(5,14,27,.96),rgba(15,35,53,.94));border:1px solid rgba(250,204,21,.8);border-left:4px solid #facc15;color:#fff;font-size:14px;font-weight:650;line-height:1.4;text-align:left;box-shadow:0 8px 26px #0008;pointer-events:none;opacity:0;transition:opacity .22s,transform .22s;z-index:20}
+    #announcer-caption.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    #announcer-caption .broadcast-tag{display:block;color:#facc15;font-size:9px;letter-spacing:.16em;font-weight:900;margin-bottom:3px;text-transform:uppercase}
     #announcer-caption.show{opacity:1}
   </style>
 </head>
@@ -666,7 +668,8 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
-      <button class="arcade-btn" id="btn-announcer" title="Announcer on / off">🎙 Announcer</button>
+      <button class="arcade-btn" id="btn-announcer" title="Click: switch commentator (Augusta/Playground) · Shift+Click: enable/disable commentary">🎙 Augusta</button>
+      <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
       <button class="arcade-btn warn" id="btn-restart" title="Restart from Course Selection">Restart</button>
@@ -3777,14 +3780,18 @@
     // =========================================================================
     // TV BROADCAST + STINGER ENGINE
     // =========================================================================
-    const BROADCAST_KEY = 'turboTurfBroadcast_v1';
-    const BROADCAST_TONES = ['TOUR_BOOTH', 'ARCADE', 'DRY_WIT'];
+    const BROADCAST_KEY = 'turboTurfBroadcast_v2';
+    const BROADCAST_TONES = ['AUGUSTA', 'PLAYGROUND'];
 
     const broadcastCfg = (() => {
-      const def = { enabled: true, tone: 'TOUR_BOOTH', voiceFallback: true };
+      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, voiceBooth: '', voiceColor: '' };
       try {
-        const saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
-        if (saved && typeof saved === 'object') return { ...def, ...saved };
+        let saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
+        if (!saved) {
+          const old = JSON.parse(localStorage.getItem('turboTurfBroadcast_v1') || 'null');
+          if (old) saved = { ...old, tone: 'AUGUSTA' };
+        }
+        if (saved && typeof saved === 'object') return { ...def, ...saved, tone: BROADCAST_TONES.includes(saved.tone) ? saved.tone : 'AUGUSTA', enabled: saved.enabled !== false, voiceFallback: saved.voiceFallback !== false };
         if (localStorage.getItem('turboTurfAnnouncer') === 'off') def.enabled = false;
       } catch {}
       return def;
@@ -3809,16 +3816,505 @@
       ace:      { notes: [523.25, 783.99, 1046.5, 1318.5, 1567.98], type: 'triangle', dur: 0.28, gain: 0.12, gap: 0.09, duck: 0.12, delay: 650 },
       bogey:    { notes: [392.00, 349.23, 311.13],           type: 'triangle', dur: 0.16, gain: 0.07, gap: 0.08, duck: 0.30, delay: 380 },
       blowup:   { notes: [246.94, 220.00, 196.00, 164.81],   type: 'sawtooth', dur: 0.18, gain: 0.05, gap: 0.09, duck: 0.25, delay: 400 },
+      approach: { notes: [587.33, 698.46], type: 'sine', dur: 0.16, gain: 0.065, gap: 0.07, duck: 0.34, delay: 150 },
+      longputt: { notes: [440.00, 523.25], type: 'sine', dur: 0.15, gain: 0.06, gap: 0.07, duck: 0.34, delay: 150 },
+      recovery: { notes: [392.00, 523.25], type: 'triangle', dur: 0.15, gain: 0.06, gap: 0.07, duck: 0.34, delay: 150 },
       mulligan: { notes: [493.88, 659.25],                   type: 'sine',     dur: 0.14, gain: 0.07, gap: 0.06, duck: 0.40, delay: 120 }
     };
 
     const EVENT_PRIORITY = {
-      ace: 100, eagle: 95, water: 85, ob: 85, lip: 80, birdie: 75,
+      ace: 100, eagle: 95, water: 88, ob: 88, lip: 82, birdie: 78, approach: 57, longputt: 62, recovery: 56,
       blowup: 70, bogey: 65, par: 60, stiff: 58, bomb: 55, sand: 50,
       power: 48, wild: 45, green: 40, rough: 35, short: 32, tee: 30, mulligan: 25
     };
 
     const COPY_BANK = {
+      AUGUSTA: {
+        tee: [
+          ["BOOTH", "Hello, friends. Welcome back to a pristine afternoon on the links, where history whispers through the pines."],
+          ["BOOTH", "A tradition unlike any other begins right here on the first tee, with everything on the line."],
+          ["BOOTH", "The gallery falls into a respectful hush as our player steps onto this hallowed ground."],
+          ["BOOTH", "Sun-drenched fairways, gentle breezes, and the quiet tension that only championship golf can produce."],
+          ["BOOTH", "Honors on the tee—a fresh canvas awaits, and the journey starts with a single swing."],
+          ["BOOTH", "We welcome you back to the broadcast, where patience and precision will be tested at every turn."],
+          ["BOOTH", "Teeing it up with quiet resolve—let’s see what kind of statement he makes early on."],
+          ["BOOTH", "A moment of stillness settles over the grounds as the driver comes out of the bag."],
+          ["BOOTH", "The stage is set, the shadows are lengthening, and the championship awaits."],
+          ["BOOTH", "Here we go, friends. A pivotal tee shot in a round full of promise."],
+          ["COLOR", "You know, Jim, you can feel the nerves on this tee box—even the best in the world feel their heart rate climb right here."],
+          ["COLOR", "The key here is tempo. Keep the rhythm smooth and let the club do the work."],
+          ["COLOR", "Look at the posture—calm, balanced, and completely committed to the target line."],
+          ["COLOR", "This hole demands respect right from the start. You don't need to overpower it; you just need to find the short grass."],
+          ["COLOR", "I love the poise we're seeing early on. He looks entirely comfortable in the moment."],
+          ["COLOR", "Just a gentle reminder from his caddie: pick a small target in the distance and trust your swing."],
+          ["COLOR", "There’s a subtle breeze off the left shoulder that could easily turn a good swing into a tricky second shot."],
+          ["COLOR", "You can't win the tournament on the first tee, Jim, but you can certainly set the tone for the afternoon."],
+          ["COLOR", "He’s visualizing the shot shape right now—classic textbook preparation."],
+          ["COLOR", "Everything starts with rhythm. Let’s see if he finds his groove right out of the gate."]
+        ],
+        bomb: [
+          ["BOOTH", "My goodness, what a majestic strike off the tee! That ball is soaring into the afternoon sky!"],
+          ["BOOTH", "Unbridled power paired with effortless grace—straight down the center of the fairway!"],
+          ["BOOTH", "He caught every millimeter of the sweet spot! Simply breathtaking distance!"],
+          ["BOOTH", "A towering drive that seems to hang in the air forever before kissing the turf!"],
+          ["BOOTH", "Now that is how you send a message to the rest of the field—pure perfection!"],
+          ["BOOTH", "He unleashed everything he had on that swing, and the result is a work of art!"],
+          ["BOOTH", "Right down the Broadway of this championship layout—what a colossal tee shot!"],
+          ["BOOTH", "Look at the trajectory on that golf ball—rising, piercing, and relentless!"],
+          ["BOOTH", "A masterclass in modern power—he has completely dismantled the length of this hole!"],
+          ["BOOTH", "Spectacular! That drive just turned a demanding par four into a pitch-and-putt!"],
+          ["COLOR", "When you hit it that solid, Jim, you barely even feel the ball leave the clubface."],
+          ["COLOR", "That’s effortless power. Notice how balanced he stayed through the finish despite swinging at full speed."],
+          ["COLOR", "He just took every fairway bunker completely out of play with one swing of the club."],
+          ["COLOR", "You could hear the crispness of that compression all the way back here in the booth."],
+          ["COLOR", "That gives him a huge advantage coming into this green—a short iron instead of a long iron makes all the difference."],
+          ["COLOR", "There’s no substitute for length when it’s paired with that kind of accuracy."],
+          ["COLOR", "Look at that ball flight—a gentle, high draw riding the breeze to perfection."],
+          ["COLOR", "He’s going to have a wedge in his hand while everyone else is hitting mid-irons."],
+          ["COLOR", "Textbook kinetics from the ground up. You simply cannot strike a golf ball any purer than that."],
+          ["COLOR", "I’m not sure how many yards that carried, Jim, but it was magnificent to watch."]
+        ],
+        green: [
+          ["BOOTH", "Right onto the putting surface! A composed, clinical approach shot."],
+          ["BOOTH", "Target acquired and executed—he will have a look at birdie."],
+          ["BOOTH", "High, soft, and settling gently onto the green—poetry in motion."],
+          ["BOOTH", "Another green in regulation, continuing a clinic in ball-striking."],
+          ["BOOTH", "Incoming... and it lands softly on the short grass, checking up nicely."],
+          ["BOOTH", "Controlled trajectory, impeccable distance control—right in the heart of the green."],
+          ["BOOTH", "The putting surface welcomes it gracefully—a textbook iron shot."],
+          ["BOOTH", "Safe on the dance floor, taking all the drama out of this hole."],
+          ["BOOTH", "A thing of quiet beauty—right on the number."],
+          ["BOOTH", "Clinical precision! He continues to make a very difficult golf course look manageable."],
+          ["COLOR", "That’s smart, disciplined golf, Jim. Aiming for the fat part of the green and taking the trouble out of play."],
+          ["COLOR", "Look at the spin rate on that approach—one bounce and it practically stopped on a dime."],
+          ["COLOR", "You hit enough greens in regulation, and eventually the putts are going to start falling."],
+          ["COLOR", "He judged the wind and the elevation change to absolute perfection right there."],
+          ["COLOR", "Not flashy, just rock-solid execution. That’s how championships are built."],
+          ["COLOR", "He’s left himself below the hole, which gives him an uphill look at the cup—vital on these greens."],
+          ["COLOR", "Notice how high that ball came in; it landed like a feather on the putting surface."],
+          ["COLOR", "He’s in complete command of his distances today."],
+          ["COLOR", "No stress, no scrambling required. Just a pleasant walk up to the green."],
+          ["COLOR", "Pure control from start to finish. You love to see that kind of iron play."]
+        ],
+        stiff: [
+          ["BOOTH", "Oh, my! Look how close that is! Truly a moment of magic!"],
+          ["BOOTH", "Hunting the flagstick from the moment it left the clubface... and it settles inches away!"],
+          ["BOOTH", "Stop the presses, friends—that is dead-eye precision!"],
+          ["BOOTH", "A whisper away from perfection! Look at the gallery rise to its feet!"],
+          ["BOOTH", "Laser-guided artistry! He has thrown a dart right into the heart of the pin!"],
+          ["BOOTH", "How did that stay above ground?! It is peering right over the edge of the cup!"],
+          ["BOOTH", "An unforgettable iron shot—tap-in territory on one of the toughest pins on the course!"],
+          ["BOOTH", "Pure genius with a golf club! That ball never left the flagstick!"],
+          ["BOOTH", "Dialed in from the fairway—a shot he will remember for a very long time!"],
+          ["BOOTH", "Simply sublime! You don't even need to mark that one!"],
+          ["COLOR", "You cannot walk up there and place it any closer with your own hands, Jim."],
+          ["COLOR", "That’s the kind of shot every golfer dreams about when they’re practicing late at night."],
+          ["COLOR", "Notice the sound of that strike—pure compression, zero sidespin, straight at the flag."],
+          ["COLOR", "He’s completely in the zone right now. The hole must look the size of a washbasin to him."],
+          ["COLOR", "There’s zero stress on this next putt—just step up and collect your reward."],
+          ["COLOR", "To attack a tucked pin like that takes tremendous conviction, and he pulled it off flawlessly."],
+          ["COLOR", "That ball had magnets on it from the second it reached its apex."],
+          ["COLOR", "When your irons are that sharp, this game becomes a whole lot easier."],
+          ["COLOR", "The gallery knew it was good while it was still in the air—what a roar."],
+          ["COLOR", "Sensational touch. That’s why we tune in on Sunday afternoons."]
+        ],
+        sand: [
+          ["BOOTH", "Oh, drifting slightly off line... and it finds the greenside bunker."],
+          ["BOOTH", "Caught by the sand trap—a stern test of touch awaits him now."],
+          ["BOOTH", "Into the bunker it goes, kicking up a small puff of white sand."],
+          ["BOOTH", "The hazard claims the approach—let’s see how delicate his hands are from here."],
+          ["BOOTH", "Just a fraction short, and the front bunker gathers it in."],
+          ["BOOTH", "Found the sand—now the true artistry of the short game takes center stage."],
+          ["BOOTH", "A bit heavy on the lie—that’s going to require some finesse to get up and down."],
+          ["BOOTH", "Into the trap—not an impossible save, provided the lie is clean."],
+          ["BOOTH", "Bunker bound—patience and soft hands will be required here."],
+          ["BOOTH", "Caught in the sand—a sudden shift in momentum on this hole."],
+          ["COLOR", "Honestly, Jim, given where that pin is tucked, the bunker might actually be a better miss than the thick rough."],
+          ["COLOR", "It’s all about the lie here. If it’s sitting up cleanly, he can spin it right next to the hole."],
+          ["COLOR", "The key from the sand is accelerating through impact—never decelerate when you're in a bunker."],
+          ["COLOR", "He’ll want to splash a cushion of sand right underneath the ball and let it float out softly."],
+          ["COLOR", "Tour pros practice this shot for hours every week; don't be surprised if he knocks it close."],
+          ["COLOR", "Looks like a decent lie—not plugged, which gives him plenty of options with the loft."],
+          ["COLOR", "You have to trust the bounce of the sand wedge here and commit to the swing."],
+          ["COLOR", "It’s a delicate balance of power and finesse to carry that high lip and still stop it near the cup."],
+          ["COLOR", "Let’s see how well he reads the grain and firmness of the sand."],
+          ["COLOR", "A chance right here to turn a mistake into a momentum-building par save."]
+        ],
+        rough: [
+          ["BOOTH", "Drifting off the fairway and settling into the thick primary rough."],
+          ["BOOTH", "Wayward off the tee—that ball disappears into the tall grass."],
+          ["BOOTH", "Deep in the heavy rough—the course is going to exact a toll on this next shot."],
+          ["BOOTH", "Caught in the lush penal grass—advancing it cleanly will be a real challenge."],
+          ["BOOTH", "Off the short grass and into the rough—a demanding recovery lies ahead."],
+          ["BOOTH", "Submerged in the thick turf—control and spin are going to be compromised here."],
+          ["BOOTH", "Found the deep grass—fairways are at a premium on a layout like this."],
+          ["BOOTH", "Way off line into the heavy cover—now it becomes a game of damage control."],
+          ["BOOTH", "Into the rough—let’s see what kind of lie awaits him when he arrives."],
+          ["BOOTH", "Trouble on the flank—he’ll have to muscle this next one out of the thick stuff."],
+          ["COLOR", "The thick grass is going to grab the hosel of that club, Jim, so he’ll have to hold on tight through impact."],
+          ["COLOR", "You lose almost all your backspin out of a lie like that—expect the ball to come out hot and run."],
+          ["COLOR", "Sometimes the smartest play from the deep rough is simply wedging back out to the fairway and playing for par."],
+          ["COLOR", "He’s praying for a 'flier' lie, though in grass this thick, it usually comes out dead and heavy."],
+          ["COLOR", "This is why accuracy off the tee is so critical here; you just can't score from the hay."],
+          ["COLOR", "Watch how steeply he has to swing down on the ball to minimize the grass getting between the clubface and the cover."],
+          ["COLOR", "Don't try to be a hero from there—take your medicine and keep a big number off the card."],
+          ["COLOR", "It’s all about managing expectations from the rough. Anywhere on the green would be a victory."],
+          ["COLOR", "You can see the grass blades practically swallowing the ball up."],
+          ["COLOR", "A true test of strength and course management coming up right here."]
+        ],
+        water: [
+          ["BOOTH", "Oh, no... it’s drifting toward the hazard... and it finds the water."],
+          ["BOOTH", "Splashdown in the pond—a heartbreaking turn of events on this hole."],
+          ["BOOTH", "Caught the water! Silence falls over the gallery as the ripples spread."],
+          ["BOOTH", "Right into the hazard—a costly miscalculation on the club selection."],
+          ["BOOTH", "Just a yard short of carrying the bank, and the water claims another victim."],
+          ["BOOTH", "Into the lake—now he must regroup, take his drop, and salvage what he can."],
+          ["BOOTH", "A devastating splash—this championship can turn in the blink of an eye."],
+          ["BOOTH", "Down into the water hazard—a painful penalty stroke added to the tally."],
+          ["BOOTH", "It never had the legs to clear the water—a sudden setback."],
+          ["BOOTH", "Wet, friends. That is a crushing blow at this stage of the round."],
+          ["COLOR", "He just caught that a fraction thin, Jim, and against this breeze, the ball simply ran out of gas."],
+          ["COLOR", "The hardest thing to do in golf right now is clear your mind, take your drop, and focus on making bogey."],
+          ["COLOR", "That hazard is strategically placed to punish any hesitation, and he looked a little tentative on the downswing."],
+          ["COLOR", "You hate to see a great round derailed by one swing, but that’s the risk-reward nature of this hole."],
+          ["COLOR", "Take a deep breath, go through your pre-shot routine, and don't let one mistake turn into two."],
+          ["COLOR", "He’ll take a penalty drop back on the line of flight and try to wedge it close."],
+          ["COLOR", "Water has a magnetic pull when you start steering the golf ball instead of swinging freely."],
+          ["COLOR", "Let’s see what kind of mental toughness he has right now—how you respond to adversity defines champions."],
+          ["COLOR", "A tough pill to swallow, especially with the pin in such an accessible spot today."],
+          ["COLOR", "Reset, refocus, and limit the damage. There’s still a lot of golf left to play."]
+        ],
+        ob: [
+          ["BOOTH", "Oh, my goodness—that is sailing well right, over the white stakes and out of bounds."],
+          ["BOOTH", "Lost beyond the boundary markers—a catastrophic miss off the tee."],
+          ["BOOTH", "Goodbye to that golf ball—it has left the property entirely."],
+          ["BOOTH", "Out of bounds! He’ll have to reach into the bag and hit three from the tee."],
+          ["BOOTH", "Wayward and unrecoverable—stroke and distance will exact a heavy price here."],
+          ["BOOTH", "Past the perimeter fence—a jarring moment of loss of control."],
+          ["BOOTH", "Out of play! The gallery winces in collective sympathy."],
+          ["BOOTH", "No hope of finding that one—it’s deep into the woods beyond the stakes."],
+          ["BOOTH", "Out of bounds—a crushing momentum-stopper."],
+          ["BOOTH", "A stunned silence around the tee box as he reaches for a provisional ball."],
+          ["COLOR", "That’s the worst miss in golf, Jim—two penalty strokes essentially before you even leave the tee box."],
+          ["COLOR", "His hips stalled out on the downswing, leaving the clubface wide open at impact."],
+          ["COLOR", "Now the real battle is emotional. You cannot carry that frustration onto this next tee shot."],
+          ["COLOR", "Reload, take an extra second over the ball, and just focus on finding the center of the fairway."],
+          ["COLOR", "It’s amazing how quickly a round can unravel when you lose your timing with the driver."],
+          ["COLOR", "You have to treat this third shot as if you’re starting the hole fresh—put the first one out of your memory."],
+          ["COLOR", "A rare mechanical breakdown from a player who is normally so steady."],
+          ["COLOR", "Sometimes stepping back, taking a sip of water, and slowing down your breathing is the best medicine."],
+          ["COLOR", "Let’s see if he switches to a three-wood here just to guarantee he puts the ball in play."],
+          ["COLOR", "Every golfer has been in those shoes, Jim, and it never gets any easier to swallow."]
+        ],
+        lip: [
+          ["BOOTH", "Oh, how did that stay out?! It wrapped all the way around the cup and spun back!"],
+          ["BOOTH", "Cruelest of lip-outs! The golf gods denied him at the final millimeter!"],
+          ["BOOTH", "360 degrees around the rim—a collective gasp from the gallery!"],
+          ["BOOTH", "Heartbreak on the green! That putt did everything right except fall into the dark!"],
+          ["BOOTH", "Halfway down the cylinder... and somehow it climbs right back out!"],
+          ["BOOTH", "Unbelievable! A vicious lip-out that defies gravity!"],
+          ["BOOTH", "In and out! You could hear the groan echoing across the entire property!"],
+          ["BOOTH", "Denied at the very doorstep! What a agonizing miss!"],
+          ["BOOTH", "It horseshoed around the edge—he simply cannot believe what he just saw!"],
+          ["BOOTH", "Robbed by the edge of the cup! That deserved a far better fate!"],
+          ["COLOR", "If he hits that putt a fraction softer, Jim, it falls right into the heart of the cup."],
+          ["COLOR", "That is absolute torture on the greens—you read the break, hit your line, and still walk away empty-handed."],
+          ["COLOR", "Look at his reaction—hands on his knees, just staring at the hole in disbelief."],
+          ["COLOR", "Sometimes the pace is just one revolution too fast, and the low side of the cup spits it right out."],
+          ["COLOR", "You have to take solace in the fact that you rolled a great putt, even if the scorecard doesn't reflect it."],
+          ["COLOR", "I’ve seen a lot of lip-outs in my career, Jim, and that one was as brutal as they come."],
+          ["COLOR", "The gallery was already starting to roar—everyone thought that was bottom of the cup."],
+          ["COLOR", "Don't let that linger in your head on the next tee; you stroked it beautifully."],
+          ["COLOR", "A millimeter to the left and we’re talking about a brilliant make."],
+          ["COLOR", "Golf can be a very humbling game, especially on greens this fast."]
+        ],
+        short: [
+          ["BOOTH", "Left it short—never up, never in, as the old saying goes."],
+          ["BOOTH", "He decelerated slightly through impact, and it dies a few feet shy of the cup."],
+          ["BOOTH", "Just ran out of momentum on the final approach—still some work left."],
+          ["BOOTH", "A tentative stroke on the putting surface—it never quite reached the hole."],
+          ["BOOTH", "Slowing down... slowing down... and it stops right on the high side, short."],
+          ["BOOTH", "Pulled up just shy of the target—a missed opportunity on the green."],
+          ["BOOTH", "Short! You hate to see a putt on a great line fail to get there."],
+          ["BOOTH", "It’s tracking beautifully... oh, it just ran out of gas at the very end!"],
+          ["BOOTH", "Left it outside the leather—a tricky little tester remains."],
+          ["BOOTH", "A cautious lag putt that came up a bit lighter than intended."],
+          ["COLOR", "The cardinal sin of putting, Jim—especially when you have the exact line read."],
+          ["COLOR", "Greens can get a little grainier late in the afternoon, and I think that caught him by surprise."],
+          ["COLOR", "You can tell he was slightly defensive about the downhill slope past the hole."],
+          ["COLOR", "Every putt left short has a zero percent chance of going in—you have to give it enough pace to reach the back of the cup."],
+          ["COLOR", "He’s left himself right in that uncomfortable three-to-four-foot range where knees start to knock."],
+          ["COLOR", "Just a touch too delicate with the hands. Trust your read and roll it firmly."],
+          ["COLOR", "It’s easy to be cautious on greens this slick, though that one needed just two more rotations."],
+          ["COLOR", "He’ll be kicking himself walking up to mark that one—it was dead center all the way."],
+          ["COLOR", "Now he has to grind over a knee-knocker just to salvage the hole."],
+          ["COLOR", "A good lesson in pace control: better six inches past than six inches short."]
+        ],
+        wild: [
+          ["BOOTH", "Oh, my goodness! A complete misfire—off the hosel and shooting sharply right!"],
+          ["BOOTH", "He topped it! A rare, jarring mis-hit that barely clears the teeing ground!"],
+          ["BOOTH", "Unbelievable! A complete swing and a miss—a stunning moment of tension!"],
+          ["BOOTH", "Where is that headed?! Shooting dramatically off line into the trees!"],
+          ["BOOTH", "Disaster on the downswing—he caught the turf well behind the golf ball!"],
+          ["BOOTH", "A severe duck-hook diving sharply toward the left boundary!"],
+          ["BOOTH", "Cold-topped! The ball skitters weakly down the fairway!"],
+          ["BOOTH", "High into the stratosphere—a sky-ball that goes nowhere!"],
+          ["BOOTH", "A total breakdown in mechanics—the gallery ducks for cover!"],
+          ["BOOTH", "Heads up on the adjacent hole! A wildly erratic strike!"],
+          ["COLOR", "Even the greatest players in the history of the game have hit that shot, Jim—it’s a humbling reminder of how hard this sport is."],
+          ["COLOR", "He lifted his head and came completely out of his posture right before impact."],
+          ["COLOR", "When tension creeps into your forearms, the clubface shuts down or opens up in a split second."],
+          ["COLOR", "The hardest part now isn't the next shot—it’s composing yourself in front of thousands of people."],
+          ["COLOR", "Take a slow walk down the fairway, breathe deeply, and let the embarrassment wash away."],
+          ["COLOR", "That happens when your mind gets ahead of your body—already thinking about the next shot before finishing this one."],
+          ["COLOR", "You just have to tip your cap to the unpredictability of golf, shake it off, and keep grinding."],
+          ["COLOR", "It’s a lonely walk after a swing like that, Jim, but champions are measured by resilience."],
+          ["COLOR", "A quick reset with the caddie is needed here—back to basic fundamentals."],
+          ["COLOR", "Forget the score on this hole; just focus on making a clean, rhythmic swing next time."]
+        ],
+        power: [
+          ["BOOTH", "Maximum effort! He put every ounce of athletic power into that swing!"],
+          ["BOOTH", "Blistering clubhead speed! Pure, explosive athleticism on display!"],
+          ["BOOTH", "He went after that with full conviction—what a violent, thrilling strike!"],
+          ["BOOTH", "Full throttle off the tee—leaving nothing in reserve!"],
+          ["BOOTH", "Look at the rotational torque on that downswing—simply astonishing!"],
+          ["BOOTH", "Unleashing the beast! Every muscle fiber firing in unison!"],
+          ["BOOTH", "Redlining the speedometer! That was swung at absolute peak velocity!"],
+          ["BOOTH", "A tour de force of modern golf athleticism—what a follow-through!"],
+          ["BOOTH", "All-out aggression on the tee box—taking the boldest possible line!"],
+          ["BOOTH", "He swung with everything he possessed—sensational speed!"],
+          ["COLOR", "Look at the ground force he generated right there, Jim—pushing off the turf like a sprinter out of the blocks."],
+          ["COLOR", "To swing at 130 miles per hour and still find the center of the clubface requires extraordinary coordination."],
+          ["COLOR", "That’s a calculated gamble—trading a little bit of control for massive yardage."],
+          ["COLOR", "Notice how his hips cleared before his hands even started down; that’s where the whip comes from."],
+          ["COLOR", "You don't swing that hard unless you feel completely confident in your timing."],
+          ["COLOR", "The modern game has evolved into a power sport, and that swing is exhibit A."],
+          ["COLOR", "It takes tremendous core strength to decelerate a swing moving at that kind of velocity."],
+          ["COLOR", "He’s swinging freely without a trace of fear—that’s a dangerous player on Sunday."],
+          ["COLOR", "Pure kinetic energy transferred right into the back of that golf ball."],
+          ["COLOR", "I’m tired just watching the athleticism required to produce that swing, Jim."]
+        ],
+        ace: [
+          ["BOOTH", "IT IS IN THE HOLE! AN ACE! A MOMENT FOR THE AGES!"],
+          ["BOOTH", "ARE YOU KIDDING ME?! ONE HOP AND STRAIGHT INTO THE CUP! UNBELIEVABLE!"],
+          ["BOOTH", "PERFECTION! A SINGLE STROKE FROM TEE TO GLORY! ROAR, GALLERY, ROAR!"],
+          ["BOOTH", "HISTORY MADE RIGHT BEFORE OUR EYES! A HOLE IN ONE!"],
+          ["BOOTH", "SLAM DUNK! STRAIGHT INTO THE BOTTOM OF THE CUP WITHOUT TOUCHING THE GREEN!"],
+          ["BOOTH", "CALL THE FAMILY! ETCH HIS NAME IN STONE! THAT IS AN ACE!"],
+          ["BOOTH", "PANDEMONIUM AROUND THE GREEN! A MAGICAL HOLE IN ONE!"],
+          ["BOOTH", "ZERO PUTTS REQUIRED! STRAIGHT INTO THE HEART OF THE CUP!"],
+          ["BOOTH", "A MIRACLE ON THE LINKS! HE HAS ACED IT!"],
+          ["BOOTH", "MARK DOWN A ONE! THE ULTIMATE TRIUMPH IN THE GAME OF GOLF!"],
+          ["COLOR", "I HAVE CHILLS ALL OVER MY ARMS, JIM! THAT IS WHY WE LOVE THIS GAME!"],
+          ["COLOR", "LOOK AT THE EMOTION ON HIS FACE—PURE, UNFILTERED JOY!"],
+          ["COLOR", "You can practice your entire life and never experience a moment quite like that on a stage this big."],
+          ["COLOR", "From the moment that ball left the clubface, it never deviated an inch from the pin!"],
+          ["COLOR", "A two-stroke swing in the blink of an eye—and a memory that will live forever in broadcast history!"],
+          ["COLOR", "Listen to that ovation! It’s shaking the leaves off the trees!"],
+          ["COLOR", "Frame that scorecard, retire that golf ball, and savor every single second of this walk!"],
+          ["COLOR", "That’s not just luck, Jim—that is world-class trajectory control meeting destiny!"],
+          ["COLOR", "Better than most! Simply as good as the game of golf can ever be played!"],
+          ["COLOR", "I’m speechless, Jim. Truly one of the great moments I’ve ever witnessed from this booth."]
+        ],
+        eagle: [
+          ["BOOTH", "It drops for eagle! Two under par on the hole—what a surge!"],
+          ["BOOTH", "Soaring like an eagle! A breathtaking display of championship golf!"],
+          ["BOOTH", "Center cut! A magnificent eagle to vault right up the leaderboard!"],
+          ["BOOTH", "Two under on a single hole! Brilliant execution from tee to green!"],
+          ["BOOTH", "Right in the heart of the cup—put a double circle around that eagle!"],
+          ["BOOTH", "High-flying brilliance! He has just turned this tournament on its ear!"],
+          ["BOOTH", "Eagle! The gallery erupts as the momentum shifts dramatically!"],
+          ["BOOTH", "A masterclass in aggressive golf—dismantling the hole in three strokes!"],
+          ["BOOTH", "Bottom of the cup for a glorious eagle! Simply sensational!"],
+          ["BOOTH", "He makes the hardest game in the world look effortless—an unforgettable eagle!"],
+          ["COLOR", "That’s the kind of transformative hole that wins major championships, Jim."],
+          ["COLOR", "Three flawless golf shots in a row—drive, approach, and a nerveless stroke on the green."],
+          ["COLOR", "You can feel the energy shifting across the entire golf course after a roar like that."],
+          ["COLOR", "He took every risk this hole offered and was rewarded in full."],
+          ["COLOR", "Look at the composure in his eyes—ice water running through his veins."],
+          ["COLOR", "Picking up two shots on the field in one hole is like finding gold on the fairway."],
+          ["COLOR", "That’s aggressive, fearless golf at its finest."],
+          ["COLOR", "The stroke on that putt never wavered—pure confidence from start to finish."],
+          ["COLOR", "Now the rest of the leaderboard has to look up and take notice."],
+          ["COLOR", "Put that sequence in a time capsule, Jim. Textbook perfection."]
+        ],
+        birdie: [
+          ["BOOTH", "Birdie! Right in the center of the cup—smooth as silk!"],
+          ["BOOTH", "Circles another one on the card! A well-earned birdie!"],
+          ["BOOTH", "It drops for birdie! Building momentum at a crucial juncture!"],
+          ["BOOTH", "Dead center! Another red number goes up on the board!"],
+          ["BOOTH", "Clean stroke, pure roll—a clinical birdie!"],
+          ["BOOTH", "One under on the hole! He is finding his rhythm now!"],
+          ["BOOTH", "Bottom of the cup for birdie! Look at the quiet fist pump!"],
+          ["BOOTH", "Capitalizes on a fine approach—birdie!"],
+          ["BOOTH", "In it goes! Steadily climbing into contention!"],
+          ["BOOTH", "Textbook birdie—patient, disciplined, and rewarded!"],
+          ["COLOR", "That’s how you build a round, Jim—hit the fairways, hit the greens, and let the putter do the talking."],
+          ["COLOR", "He read the subtle break in that green to absolute perfection."],
+          ["COLOR", "Nothing gives a player more confidence than seeing a mid-range putt fall right in the middle."],
+          ["COLOR", "Notice how still his head stayed long after the ball left the putter face—pure fundamentals."],
+          ["COLOR", "When you're in a groove like this, the hole starts looking bigger and bigger."],
+          ["COLOR", "Smart strategy on the approach left him an uphill putt, and he took full advantage."],
+          ["COLOR", "Red numbers on the board always put subtle pressure on the players behind you."],
+          ["COLOR", "Calm, composed, and lethal with the flat stick."],
+          ["COLOR", "That’s the reward for staying patient when the putts weren't dropping earlier."],
+          ["COLOR", "Momentum is a powerful thing in golf, and he has it firmly on his side now."]
+        ],
+        par: [
+          ["BOOTH", "Right in the middle for par. Steady, composed, and unbothered."],
+          ["BOOTH", "Saves par! A gritty, determined grind on a difficult hole."],
+          ["BOOTH", "Pars the hole—keeping the round smoothly on track."],
+          ["BOOTH", "Drops for par. No harm done on one of the toughest tests out here."],
+          ["BOOTH", "Routine par—quiet efficiency from tee to green."],
+          ["BOOTH", "In for par. Moving briskly along to the next challenge."],
+          ["BOOTH", "A hard-earned par that feels every bit as good as a birdie."],
+          ["BOOTH", "Clean par on the scorecard. Championship golf at its most disciplined."],
+          ["BOOTH", "Gets up and down to save par! Clutch execution under pressure."],
+          ["BOOTH", "Square on the number—a solid, workmanlike par."],
+          ["COLOR", "Par is never a bad score on a hole demanding this much precision, Jim."],
+          ["COLOR", "Sometimes the greatest rounds are built on saving pars when your swing isn't quite at 100 percent."],
+          ["COLOR", "That’s mature course management—knowing when to attack and when to simply take your four and move on."],
+          ["COLOR", "Keeping a clean scorecard with zero bogeys is the ultimate foundation for winning."],
+          ["COLOR", "He didn't lose any ground, and more importantly, he kept his rhythm intact."],
+          ["COLOR", "A clutch five-footer right there—making those keeps the momentum alive."],
+          ["COLOR", "Boring golf is winning golf on a championship setup like this."],
+          ["COLOR", "He’ll happily sign for that par and walk straight to the next tee."],
+          ["COLOR", "Resilience on display—turning a potential mistake into a stress-free par."],
+          ["COLOR", "Steady as a metronome, Jim. You love to see that kind of composure."]
+        ],
+        bogey: [
+          ["BOOTH", "Drops for bogey—giving one shot back to a demanding golf course."],
+          ["BOOTH", "One over on the hole—a minor stumble on a treacherous layout."],
+          ["BOOTH", "Bogey goes on the card. Damage contained, though frustrating nonetheless."],
+          ["BOOTH", "Slips to a bogey after missing the fairway off the tee."],
+          ["BOOTH", "In for bogey—now the focus turns immediately to bouncing back."],
+          ["BOOTH", "A frustrating bogey after putting himself in great position early."],
+          ["BOOTH", "Marks down a bogey. This course rarely lets a mistake go unpunished."],
+          ["BOOTH", "One shot over par—now it’s about resetting mentally."],
+          ["BOOTH", "Taps in for bogey. Time to steady the ship."],
+          ["BOOTH", "A rare blemish on an otherwise tidy scorecard."],
+          ["COLOR", "You’re going to make bogeys on a championship course, Jim—the secret is not letting one turn into two."],
+          ["COLOR", "That bogey really happened back on the tee shot; once you miss in the wrong spot here, par is nearly impossible."],
+          ["COLOR", "Take a deep breath, accept the five, and leave it behind you before you reach the next tee."],
+          ["COLOR", "Three-putting from that range stings, especially when your ball-striking has been so sharp."],
+          ["COLOR", "Sometimes making a bogey instead of a double bogey is actually a great save."],
+          ["COLOR", "It’s a marathon, not a sprint. One lost shot doesn't define the afternoon."],
+          ["COLOR", "He’ll be disappointed with the speed on that first putt, which left him too much work coming back."],
+          ["COLOR", "Champions have short memories when it comes to bogeys—onto the next opportunity."],
+          ["COLOR", "A small speed bump on the road, nothing more."],
+          ["COLOR", "Let’s see how he responds on this next hole; bounce-back birdies are the hallmark of great players."]
+        ],
+        blowup: [
+          ["BOOTH", "Finally, it drops—bringing an end to a deeply painful, costly chapter on this hole."],
+          ["BOOTH", "A devastating big number goes on the card—a cruel reminder of how unforgiving this game can be."],
+          ["BOOTH", "The ordeal is over—a stunning unraveling on a hole that simply refused to yield."],
+          ["BOOTH", "Unbelievable—watching a round slip away in a matter of minutes."],
+          ["BOOTH", "A heartbreaking collapse—you feel deeply for the player in moments like this."],
+          ["BOOTH", "Mercifully, the ball finds the bottom of the cup—a heavy toll paid."],
+          ["BOOTH", "The wheels came off unexpectedly—a stark lesson in how fragile momentum truly is."],
+          ["BOOTH", "A crushing blow to his championship hopes—silence from a sympathetic gallery."],
+          ["BOOTH", "Total frustration on the green—a hole he will wish he could erase from memory."],
+          ["BOOTH", "It’s over, friends. Now begins the quiet test of pride and character."],
+          ["COLOR", "It’s painful to watch, Jim, because you know how hard these players work, and in ten minutes it all unravels."],
+          ["COLOR", "Compounding errors is the deadliest trap in golf—trying to make up for one bad shot with an impossible hero shot."],
+          ["COLOR", "At this point, it’s no longer about the trophy; it’s about dignity, composure, and finishing strong."],
+          ["COLOR", "His caddie needs to step in right now, slow everything down, and just get him focused on one simple swing."],
+          ["COLOR", "We’ve seen legends of the game suffer big numbers on holes just like this—it’s part of the fabric of golf."],
+          ["COLOR", "The hardest walk in sports is walking off a green after writing down a number like that."],
+          ["COLOR", "Take a moment, drink some water, and remind yourself that tomorrow is a brand-new day."],
+          ["COLOR", "Golf has a way of testing your soul when things go sideways."],
+          ["COLOR", "You have to admire his poise in keeping his temper under control despite the agony."],
+          ["COLOR", "Put the scorecard away, focus on pride, and finish the round like a true professional."]
+        ],
+        mulligan: [
+          ["BOOTH", "Invoking a friendly mulligan—rewinding the clock for a fresh start!"],
+          ["BOOTH", "A gentleman's breakfast ball—erasing that opening blemish from history!"],
+          ["BOOTH", "Mulligan declared! A second chance at perfection on the tee!"],
+          ["BOOTH", "Do-over! The gallery smiles warmly as he tees up another!"],
+          ["BOOTH", "Taking a mulligan—because even in championship spirit, grace has its place!"],
+          ["BOOTH", "Resetting the stage—let’s treat that first swing as an extended warm-up!"],
+          ["BOOTH", "Mulligan! Turning back the hands of time on this hole!"],
+          ["BOOTH", "Second chances are a rare gift in life and in golf—stepping back up!"],
+          ["BOOTH", "The benevolent mulligan—let’s see what he does with a clean slate!"],
+          ["BOOTH", "Erasing the slate! Back on the tee with renewed poise!"],
+          ["COLOR", "As far as the official broadcast record is concerned, Jim, that first swing was merely a practice motion."],
+          ["COLOR", "Ah, the time-honored tradition of the mulligan—the greatest invention in recreational golf."],
+          ["COLOR", "Sometimes all you need is a second swing to release the tension and find your true tempo."],
+          ["COLOR", "I think the wind gusted at 50 miles per hour right at the top of his backswing—clearly warranted a re-tee."],
+          ["COLOR", "Every golfer deserves a little grace on the first tee, Jim."],
+          ["COLOR", "Now take advantage of the gift—smooth rhythm, commit to your target, and put it in play."],
+          ["COLOR", "If only we could take mulligans on Sunday afternoon in majors, imagine how different history would look."],
+          ["COLOR", "No harm, no foul—just step up and paint a masterpiece on take two."],
+          ["COLOR", "That’s what friends are for, Jim: looking the other way when a mulligan is needed."],
+          ["COLOR", "Clean slate, clear mind. Let’s see the real swing right here."]
+        ],
+        approach: [
+          ["BOOTH", "Taking dead aim at the flagstick—let’s see if he has the distance dialed in."],
+          ["BOOTH", "High iron soaring into the afternoon sky, tracking toward the putting surface!"],
+          ["BOOTH", "Going pin-hunting from the fairway—a bold, decisive play."],
+          ["BOOTH", "The ball is airborne—carrying the front bunker and looking for the green!"],
+          ["BOOTH", "Firing toward the target—a hush falls over the gallery as it descends!"],
+          ["BOOTH", "Mid-iron in hand, trying to carve a masterpiece into this green."],
+          ["BOOTH", "On its way—a majestic trajectory with plenty of height to hold the surface."],
+          ["BOOTH", "Taking the aggressive line right over the trouble—courageous golf!"],
+          ["BOOTH", "Launching one toward the pin—sit softly, golf ball, sit softly!"],
+          ["BOOTH", "The approach is in flight—now we watch how it greets the turf."],
+          ["COLOR", "This is where tournaments are won and lost, Jim—controlling your spin and trajectory into firm greens."],
+          ["COLOR", "He’s taken one extra club here to make sure he carries that false front—very smart."],
+          ["COLOR", "Look at the crisp divot flying forward—he caught the ball first and compressed it beautifully."],
+          ["COLOR", "With the pin tucked back right, you have to favor the center of the green and let the slope feed it over."],
+          ["COLOR", "It’s all about distance control right now; being pin-high gives you the best chance at a makeable putt."],
+          ["COLOR", "You can see him holding his finish, watching the ball fight the crosswind."],
+          ["COLOR", "That’s a demanding yardage—right in between clubs, requiring a subtle three-quarter swing."],
+          ["COLOR", "Soft hands and a committed follow-through are everything on an approach like this."],
+          ["COLOR", "Let’s see if he judged the swirling breeze down at green level accurately."],
+          ["COLOR", "Pure focus over the ball—this is the essence of championship iron play."]
+        ],
+        longputt: [
+          ["BOOTH", "We are measuring this putt across the entire expanse of the green, friends!"],
+          ["BOOTH", "A monumental journey awaits this golf ball—navigating slopes and shadows!"],
+          ["BOOTH", "From way across the putting surface—just trying to cozy it close!"],
+          ["BOOTH", "Rolling, rolling, rolling... taking a graceful tour across the contours!"],
+          ["BOOTH", "A sweeping breaker from distance—let’s admire the touch and speed!"],
+          ["BOOTH", "Nearly ninety feet separating ball from cup—an ultimate test of feel!"],
+          ["BOOTH", "It’s on a cross-country voyage toward the hole!"],
+          ["BOOTH", "Speed is paramount on a putt of this magnitude—watch it climb the ridge!"],
+          ["BOOTH", "Tracking over two distinct tiers... can it find the right pace?!"],
+          ["BOOTH", "A mammoth lag putt—patience and touch on full display!"],
+          ["COLOR", "On a putt this long, Jim, you’re not trying to make it—you’re trying to roll it inside a three-foot circle."],
+          ["COLOR", "It’s almost like hitting a chip shot with a putter; you have to judge the uphill grain first and the downhill speed second."],
+          ["COLOR", "The biggest mistake amateurs make from this range is focusing too much on the line and forgetting about pace."],
+          ["COLOR", "Look at how long he’s walking this putt off—studying every subtle undulation along the path."],
+          ["COLOR", "A two-putt from over seventy feet is a massive victory on greens this fast."],
+          ["COLOR", "You have to trust your instincts and let your subconscious athletes take over on lag putts."],
+          ["COLOR", "Notice the long, smooth pendulum stroke—zero hit, pure roll."],
+          ["COLOR", "If he gets this within tap-in range, he’ll walk off this green feeling like he gained a stroke."],
+          ["COLOR", "Watch how much the ball slows down once it crests that top ridge."],
+          ["COLOR", "Pure artistry with the flat stick—turning a three-putt threat into an easy two-putt."]
+        ],
+        recovery: [
+          ["BOOTH", "Out of the shadows and back into the light! What a miraculous escape!"],
+          ["BOOTH", "He threaded it through a narrow window in the pines—brilliant imagination!"],
+          ["BOOTH", "Incredible recovery! Turning potential disaster into a golden opportunity!"],
+          ["BOOTH", "Back in business! Escaping the wilderness with poise and skill!"],
+          ["BOOTH", "Pure magic from trouble! That ball had eyes from the moment it left the face!"],
+          ["BOOTH", "An escape artist at work—finding the only gap through the timber!"],
+          ["BOOTH", "What a save! Getting it back onto the short grass against steep odds!"],
+          ["BOOTH", "From deep adversity to the center of the fairway—a masterclass in creativity!"],
+          ["BOOTH", "Threading the needle! Courage, vision, and flawless execution!"],
+          ["BOOTH", "Disaster averted! He remains very much alive in this championship!"],
+          ["COLOR", "That shot wasn't in the yardage book, Jim—that came purely from imagination and feel."],
+          ["COLOR", "To keep the ball low under those branches while still curving it toward the green takes extraordinary hands."],
+          ["COLOR", "Sometimes the smartest shot in golf is swallowing your pride and punching out sideways—and he executed it to perfection."],
+          ["COLOR", "You don't win tournaments with recovery shots alone, Jim, but you certainly keep yourself from losing them."],
+          ["COLOR", "Look at how he hooded the clubface and played the ball back in his stance to keep the trajectory down."],
+          ["COLOR", "When you're in trouble, clarity of mind is everything—pick the safest exit and commit 100 percent."],
+          ["COLOR", "That’s veteran savvy right there. Turning a likely bogey into a realistic look at par."],
+          ["COLOR", "Heart-stopping execution—one inch higher and that ball clips a branch and drops straight down."],
+          ["COLOR", "Champions always find a way to manufacture a score when their A-game isn't cooperating."],
+          ["COLOR", "Brilliant composure under pressure. That’s the kind of shot you look back on at the end of the day."]
+        ]
+      },
       DRY_WIT: {
         tee: [
           ['BOOTH', 'Hole {holeNum}, par {par} at {course}. Grip it and pretend you meant it.'],
@@ -3928,6 +4424,9 @@
           ['COLOR', 'Big number on {holeName} ({scoreRel}). Shred the evidence.'],
           ['BOOTH', 'We are going to need a commercial break to recover.']
         ],
+        approach: [['BOOTH', 'A strong approach from {dist} yards, leaving {remFt} feet.'], ['COLOR', 'That is a quality look at the flag.']],
+        longputt: [['BOOTH', 'A long look at birdie from {remFt} feet.'], ['COLOR', 'This one has some pace and plenty of break.']],
+        recovery: [['BOOTH', 'A smart recovery from trouble.'], ['COLOR', 'Good course management to get back in position.']],
         mulligan: [
           ['BOOTH', 'Mulligan invoked. The broadcast saw nothing.'],
           ['COLOR', 'Do-over. Very dignified.'],
@@ -4035,6 +4534,9 @@
           ['COLOR', 'Big number on the card ({scoreRel}); time to reset.'],
           ['BOOTH', 'Carded {strokes} on {holeName}.']
         ],
+        approach: [['BOOTH', 'Pin hunt from {dist} yards!'], ['COLOR', 'That is dialed in.']],
+        longputt: [['BOOTH', 'BIG PUTT LOOK! {remFt} FEET!'], ['COLOR', 'LET IT ROLL!']],
+        recovery: [['BOOTH', 'CLUTCH RECOVERY!'], ['COLOR', 'BACK IN THE FIGHT!']],
         mulligan: [
           ['BOOTH', 'Replay granted under casual rules.'],
           ['COLOR', 'Taking a fresh look at that shot.']
@@ -4134,20 +4636,1837 @@
           ['COLOR', 'TILT ALERT! {strokes} STROKES!'],
           ['BOOTH', 'MELTDOWN ON {holeName}!']
         ],
+        approach: [['BOOTH', 'A fine approach. The flag is in play.'], ['COLOR', 'That leaves a real scoring chance.']],
+        longputt: [['BOOTH', '{remFt} feet for the putt. A proper test.'], ['COLOR', 'The pace will be everything here.']],
+        recovery: [['BOOTH', 'A useful recovery shot.'], ['COLOR', 'Damage limited.']],
         mulligan: [
           ['BOOTH', 'RESET!'],
           ['COLOR', 'UNDO BUTTON!']
         ]
-      }
+      },
+      PLAYGROUND: {
+        "tee": [
+                [
+                        "BOOTH",
+                        "Step right up to the tee box, folks—try not to blink, or you might miss the whiff."
+                ],
+                [
+                        "BOOTH",
+                        "Live from the first tee, where dreams are born and sleeves of brand-new Pro V1s go to die."
+                ],
+                [
+                        "BOOTH",
+                        "The gallery goes quiet, mostly out of sheer terror for their own safety."
+                ],
+                [
+                        "BOOTH",
+                        "Our player steps up, looking like a million bucks and swinging like a rusty gate."
+                ],
+                [
+                        "BOOTH",
+                        "Honors on the tee—let’s see if we can keep this one inside the zip code."
+                ],
+                [
+                        "BOOTH",
+                        "Welcome back to the broadcast, where the grass is green and the excuses are already locked and loaded."
+                ],
+                [
+                        "BOOTH",
+                        "Teeing it high and letting it fly—though 'flying' might be a generous term here."
+                ],
+                [
+                        "BOOTH",
+                        "A nervous hush falls over the crowd, and even the squirrels are taking cover."
+                ],
+                [
+                        "BOOTH",
+                        "We are underway! Keep your heads on a swivel, people."
+                ],
+                [
+                        "BOOTH",
+                        "The stage is set, the driver is out, and the local window repair shop is on standby."
+                ],
+                [
+                        "COLOR",
+                        "You know, Jim, I haven't seen a stance that tense since my third divorce."
+                ],
+                [
+                        "COLOR",
+                        "Don't drive with your head down, kid—you'll miss the look on the marshal's face."
+                ],
+                [
+                        "COLOR",
+                        "That practice swing had all the grace of a falling refrigerator."
+                ],
+                [
+                        "COLOR",
+                        "Remember: 'Be the ball.' Right now, he looks like he wants to eat the ball."
+                ],
+                [
+                        "COLOR",
+                        "It’s a Cinderella story... out of nowhere, a former greenskeeper, now about to top one forty yards."
+                ],
+                [
+                        "COLOR",
+                        "He’s gripping that club like it owes him money."
+                ],
+                [
+                        "COLOR",
+                        "I love the confidence, Jim. Completely unearned, totally delusional, and I love it."
+                ],
+                [
+                        "COLOR",
+                        "If you listen closely, you can actually hear the golf ball screaming for mercy."
+                ],
+                [
+                        "COLOR",
+                        "Just tap it in, buddy. Oh wait, it's a par five. We're gonna be here a while."
+                ],
+                [
+                        "COLOR",
+                        "Somebody get this guy a tranquilizer, or at least a wider fairway."
+                ]
+        ],
+        "bomb": [
+                [
+                        "BOOTH",
+                        "He got all of that one! Somebody call air traffic control!"
+                ],
+                [
+                        "BOOTH",
+                        "Unbelievable power off the tee—that ball just entered a new time zone!"
+                ],
+                [
+                        "BOOTH",
+                        "That wasn't a golf shot, folks, that was a ballistic missile launch!"
+                ],
+                [
+                        "BOOTH",
+                        "Good night, Irene! That ball is still climbing!"
+                ],
+                [
+                        "BOOTH",
+                        "Going, going, gone! Wrong sport, right result!"
+                ],
+                [
+                        "BOOTH",
+                        "He hit that so hard the dimples just flattened out!"
+                ],
+                [
+                        "BOOTH",
+                        "A monstrous drive right down the pipe—the fairway just got cut in half!"
+                ],
+                [
+                        "BOOTH",
+                        "Is it a bird? Is it a plane? No, it’s a Titleist in low-earth orbit!"
+                ],
+                [
+                        "BOOTH",
+                        "Absolute clinic off the tee box! You can’t teach that kind of violence!"
+                ],
+                [
+                        "BOOTH",
+                        "That ball had a family, and he just sent it into witness protection!"
+                ],
+                [
+                        "COLOR",
+                        "The price is wrong, Bob! That ball just got obliterated!"
+                ],
+                [
+                        "COLOR",
+                        "If he hits it any further, he's gonna need a passport to play his second shot!"
+                ],
+                [
+                        "COLOR",
+                        "That's what happens when you harness your inner rage and put a running start behind it!"
+                ],
+                [
+                        "COLOR",
+                        "You could hear the sonic boom from the clubhouse patio!"
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen shorter commercial flights than that tee shot, Jim."
+                ],
+                [
+                        "COLOR",
+                        "He didn't just break the barrier, he knocked the door off the hinges!"
+                ],
+                [
+                        "COLOR",
+                        "Right in the lumberyard! Pure, unadulterated horsepower!"
+                ],
+                [
+                        "COLOR",
+                        "Keep your hands and feet inside the cart, folks, because we just reached warp speed!"
+                ],
+                [
+                        "COLOR",
+                        "That ball didn't land, it re-entered the atmosphere!"
+                ],
+                [
+                        "COLOR",
+                        "I need a cigarette after watching that swing, and I don't even smoke."
+                ]
+        ],
+        "green": [
+                [
+                        "BOOTH",
+                        "Right on the dance floor! Time to break out the flat stick!"
+                ],
+                [
+                        "BOOTH",
+                        "Target acquired and neutralized—we are putting for glory!"
+                ],
+                [
+                        "BOOTH",
+                        "High, soft, and right onto the putting surface! Textbook golf!"
+                ],
+                [
+                        "BOOTH",
+                        "He finds the green in regulation—mark the calendar, folks!"
+                ],
+                [
+                        "BOOTH",
+                        "Incoming! And it sticks like a lawn dart on the short grass!"
+                ],
+                [
+                        "BOOTH",
+                        "Dead on arrival—and by that, I mean it stopped right where it landed!"
+                ],
+                [
+                        "BOOTH",
+                        "The green welcomes it with open arms! What an approach!"
+                ],
+                [
+                        "BOOTH",
+                        "Safe on the surface! No wedges required on this hole!"
+                ],
+                [
+                        "BOOTH",
+                        "A thing of beauty! Right in the heart of the green!"
+                ],
+                [
+                        "BOOTH",
+                        "Touchdown! We are officially on the putting green!"
+                ],
+                [
+                        "COLOR",
+                        "Well, would you look at that—he actually aimed at the green and hit it!"
+                ],
+                [
+                        "COLOR",
+                        "Soft hands, soft landing. Like a butterfly with sore feet."
+                ],
+                [
+                        "COLOR",
+                        "Even a blind squirrel finds an acorn once in a while, Jim, and that's a nice acorn."
+                ],
+                [
+                        "COLOR",
+                        "That's how you take the sand wedges out of the equation—smart, boring, effective golf."
+                ],
+                [
+                        "COLOR",
+                        "I’m shocked. You’re shocked. His caddie is actively weeping with joy."
+                ],
+                [
+                        "COLOR",
+                        "Right on the big part of the green. Plenty of room to three-putt from there!"
+                ],
+                [
+                        "COLOR",
+                        "Like throwing a wet towel onto a linoleum floor—zero roll!"
+                ],
+                [
+                        "COLOR",
+                        "He’s got his dancing shoes on now! Let’s see if he knows the steps."
+                ],
+                [
+                        "COLOR",
+                        "Finally, a shot that doesn't require a search party."
+                ],
+                [
+                        "COLOR",
+                        "Pure silk, Jim. That ball landed like a feather on a pillow."
+                ]
+        ],
+        "stiff": [
+                [
+                        "BOOTH",
+                        "Are you kidding me?! Look how close that is!"
+                ],
+                [
+                        "BOOTH",
+                        "Throw a blanket over it—that is stiff as a board!"
+                ],
+                [
+                        "BOOTH",
+                        "It’s hunting the flagstick... and it pulls up inches short!"
+                ],
+                [
+                        "BOOTH",
+                        "Kick-in range! You could blow that one into the hole!"
+                ],
+                [
+                        "BOOTH",
+                        "Laser-guided precision! Right into the leather!"
+                ],
+                [
+                        "BOOTH",
+                        "Stop the presses! That ball is practically peering over the edge of the cup!"
+                ],
+                [
+                        "BOOTH",
+                        "A dart! An absolute dart thrown right at the heart of the pin!"
+                ],
+                [
+                        "BOOTH",
+                        "How did that stay out?! It’s sitting right on the lip!"
+                ],
+                [
+                        "BOOTH",
+                        "Dialed in from downtown—that is tap-in territory!"
+                ],
+                [
+                        "BOOTH",
+                        "Dead-eye accuracy! You don't even need to mark that one!"
+                ],
+                [
+                        "COLOR",
+                        "Somebody get a tape measure, because I don't think you could fit a credit card between the ball and the cup!"
+                ],
+                [
+                        "COLOR",
+                        "Are you too good for your home, ball?! Answer me!"
+                ],
+                [
+                        "COLOR",
+                        "That’s closer than my in-laws during the holidays, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "If he misses this putt, I'm retiring from broadcasting on the spot."
+                ],
+                [
+                        "COLOR",
+                        "That shot was so pure it just cured my lower back pain."
+                ],
+                [
+                        "COLOR",
+                        "You couldn't walk up and drop it any closer than that!"
+                ],
+                [
+                        "COLOR",
+                        "Knock, knock—who’s there? A guaranteed tap-in!"
+                ],
+                [
+                        "COLOR",
+                        "That ball had magnets in it! Check the grooves on that iron!"
+                ],
+                [
+                        "COLOR",
+                        "Now that is what we call throwing darts in a hurricane."
+                ],
+                [
+                        "COLOR",
+                        "Even I could make it from there... probably... okay, maybe in two."
+                ]
+        ],
+        "sand": [
+                [
+                        "BOOTH",
+                        "Uh oh, heading straight for the beach! Grab your sunscreen!"
+                ],
+                [
+                        "BOOTH",
+                        "Splashdown in the bunker—and not the good kind of splash!"
+                ],
+                [
+                        "BOOTH",
+                        "Right into the kitty litter! That’s going to be a tough up-and-down."
+                ],
+                [
+                        "BOOTH",
+                        "The sand trap claims another victim! It’s buried like pirate treasure!"
+                ],
+                [
+                        "BOOTH",
+                        "Right into the jaws of the bunker! Hope he brought his bucket and shovel!"
+                ],
+                [
+                        "BOOTH",
+                        "Found the only beach on the course without an ocean view!"
+                ],
+                [
+                        "BOOTH",
+                        "Plugged! That’s a fried egg lie if I’ve ever seen one!"
+                ],
+                [
+                        "BOOTH",
+                        "Into the trap it goes—time to see how his sand game holds up."
+                ],
+                [
+                        "BOOTH",
+                        "Bunker bound! Let’s hope he remembers to open the clubface."
+                ],
+                [
+                        "BOOTH",
+                        "Straight into the sandbox! Playtime is officially over."
+                ],
+                [
+                        "COLOR",
+                        "Do you hear that, Jim? That’s the sound of David Hasselhoff running in slow motion."
+                ],
+                [
+                        "COLOR",
+                        "Great news: he found the beach! Bad news: he forgot his umbrella."
+                ],
+                [
+                        "COLOR",
+                        "That ball is buried so deep, archaeologists are gonna dig it up in a thousand years."
+                ],
+                [
+                        "COLOR",
+                        "Remember: 'Don't hit the ball, hit the sand.' Knowing him, he’ll hit his own shin."
+                ],
+                [
+                        "COLOR",
+                        "Welcome to the Sahara Desert, population: one very frustrated golfer."
+                ],
+                [
+                        "COLOR",
+                        "Looks like a fried egg in a cast-iron skillet down there."
+                ],
+                [
+                        "COLOR",
+                        "Time to break out the sand wedge—or a small stick of dynamite."
+                ],
+                [
+                        "COLOR",
+                        "I hate sand. It’s coarse, it’s rough, and it’s gonna add three strokes to his scorecard."
+                ],
+                [
+                        "COLOR",
+                        "He’s gonna need a snorkel just to find the dimples on that ball."
+                ],
+                [
+                        "COLOR",
+                        "Let’s see if he blasts it out, or just builds a nice sandcastle."
+                ]
+        ],
+        "rough": [
+                [
+                        "BOOTH",
+                        "Into the thick stuff! Somebody send in the bloodhounds!"
+                ],
+                [
+                        "BOOTH",
+                        "Way off line and straight into the cabbage!"
+                ],
+                [
+                        "BOOTH",
+                        "That’s deep in the hay—good luck getting a club on that one!"
+                ],
+                [
+                        "BOOTH",
+                        "Lost in the jungle! Let’s hope he packed a machete!"
+                ],
+                [
+                        "BOOTH",
+                        "Heavy rough on the right—that ball just vanished!"
+                ],
+                [
+                        "BOOTH",
+                        "Into the spinach! You’re gonna need a weedwhacker to advance that!"
+                ],
+                [
+                        "BOOTH",
+                        "Found the tall grass—fairways are overrated anyway, right?"
+                ],
+                [
+                        "BOOTH",
+                        "Submerged in the fescue! We might need aerial surveillance to spot it."
+                ],
+                [
+                        "BOOTH",
+                        "Off the beaten path and straight into the wilderness!"
+                ],
+                [
+                        "BOOTH",
+                        "Deep trouble in the rough—this is pure survival golf now."
+                ],
+                [
+                        "COLOR",
+                        "Well, he’s in the lumberyard, Jim, and I don't think there's a fairway in sight."
+                ],
+                [
+                        "COLOR",
+                        "If he doesn't find that ball in three minutes, it legally becomes property of the squirrels."
+                ],
+                [
+                        "COLOR",
+                        "That grass is so thick, I think I just saw a velociraptor walk out of it."
+                ],
+                [
+                        "COLOR",
+                        "Time to break out the jungle wedge and pray for a miracle."
+                ],
+                [
+                        "COLOR",
+                        "He’s hacking away in there like he’s clearing brush for a new highway!"
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen shorter grass at an abandoned mini-golf course."
+                ],
+                [
+                        "COLOR",
+                        "Don't worry about the green, buddy—just try to advance it ten feet forward."
+                ],
+                [
+                        "COLOR",
+                        "If he swings any harder in that hay, he’s gonna pull a muscle in his eyeballs."
+                ],
+                [
+                        "COLOR",
+                        "They call it 'the rough' for a reason, and right now, it’s rough to watch."
+                ],
+                [
+                        "COLOR",
+                        "Somebody get this man a lawnmower and a compass!"
+                ]
+        ],
+        "water": [
+                [
+                        "BOOTH",
+                        "Splash! Right into the drink! That ball is sleeping with the fishes!"
+                ],
+                [
+                        "BOOTH",
+                        "Timber! Straight into the pond—break out the ball retriever!"
+                ],
+                [
+                        "BOOTH",
+                        "It’s wet! A tragic end for a perfectly good golf ball!"
+                ],
+                [
+                        "BOOTH",
+                        "Right into the hazard! Someone call the Coast Guard!"
+                ],
+                [
+                        "BOOTH",
+                        "Cannonball! That didn't even have a chance to skip!"
+                ],
+                [
+                        "BOOTH",
+                        "Down to Davy Jones' locker! Time to reach back into the bag."
+                ],
+                [
+                        "BOOTH",
+                        "Water hazard! It’s a complete washout on this shot!"
+                ],
+                [
+                        "BOOTH",
+                        "Ker-plunk! Not a single bounce—just pure aquatic misery!"
+                ],
+                [
+                        "BOOTH",
+                        "Into the lake! Let’s see if the local turtles like Titleists!"
+                ],
+                [
+                        "BOOTH",
+                        "That’s wet, folks! Add a penalty stroke to the tally!"
+                ],
+                [
+                        "COLOR",
+                        "A marine biologist just found a Titleist in the blowhole of a whale! Is that yours?!"
+                ],
+                [
+                        "COLOR",
+                        "Well, on the bright side, at least the ball is clean now!"
+                ],
+                [
+                        "COLOR",
+                        "That ball sunk faster than my portfolio in 2008, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "I didn't know we were playing water polo today! Great form!"
+                ],
+                [
+                        "COLOR",
+                        "Hey, look! A gator just got himself a brand-new chew toy!"
+                ],
+                [
+                        "COLOR",
+                        "You can't walk on water, and apparently, your golf ball can't skip on it either."
+                ],
+                [
+                        "COLOR",
+                        "Somebody throw that ball a life preserver! Oh, too late, it’s gone."
+                ],
+                [
+                        "COLOR",
+                        "That’s why you always buy the cheap refurbished balls at the pro shop!"
+                ],
+                [
+                        "COLOR",
+                        "Just drop another one, pretend it never happened, and blame the wind."
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen graceful swan dives, Jim, and that was a belly flop."
+                ]
+        ],
+        "ob": [
+                [
+                        "BOOTH",
+                        "Fore right! That is way out of bounds—check the parking lot!"
+                ],
+                [
+                        "BOOTH",
+                        "Over the white stakes and into the neighbor's swimming pool!"
+                ],
+                [
+                        "BOOTH",
+                        "Goodbye, golf ball! That one just left the property!"
+                ],
+                [
+                        "BOOTH",
+                        "Out of bounds! Reload and hit three from the tee!"
+                ],
+                [
+                        "BOOTH",
+                        "Crash! Sounds like someone just lost a windshield on Highway 9!"
+                ],
+                [
+                        "BOOTH",
+                        "That ball is long gone—out of the park and out of play!"
+                ],
+                [
+                        "BOOTH",
+                        "Way past the boundary markers! That’s stroke and distance!"
+                ],
+                [
+                        "BOOTH",
+                        "No chance of finding that one—it’s in someone’s backyard barbecue now!"
+                ],
+                [
+                        "BOOTH",
+                        "Out of bounds! A devastating blow to the scorecard!"
+                ],
+                [
+                        "BOOTH",
+                        "Sayonara! That ball just filed for residency in the next county!"
+                ],
+                [
+                        "COLOR",
+                        "He shouldn't have been standing there! Seriously, why was that guy's house built right there?!"
+                ],
+                [
+                        "COLOR",
+                        "Check the license plate on that Buick—I think this ball just broke the taillight!"
+                ],
+                [
+                        "COLOR",
+                        "That’s not a golf shot, Jim, that’s an act of vandalism!"
+                ],
+                [
+                        "COLOR",
+                        "Good news: it’s playable! Bad news: you have to hop a chain-link fence and dodge a Doberman."
+                ],
+                [
+                        "COLOR",
+                        "Somebody get the insurance adjuster on the line, stat!"
+                ],
+                [
+                        "COLOR",
+                        "Well, he hit it far! Just in a completely perpendicular direction to the hole!"
+                ],
+                [
+                        "COLOR",
+                        "If you hear breaking glass, just keep walking and don't make eye contact."
+                ],
+                [
+                        "COLOR",
+                        "That ball went so far out of bounds, it’s currently being listed on Zillow."
+                ],
+                [
+                        "COLOR",
+                        "Reload! Put another one on the peg and act like that was just a vigorous practice swing."
+                ],
+                [
+                        "COLOR",
+                        "I haven't seen a slice that violent since the last time I ate cheap pizza."
+                ]
+        ],
+        "lip": [
+                [
+                        "BOOTH",
+                        "Oh! How did that not drop?! It spun all the way around the rim!"
+                ],
+                [
+                        "BOOTH",
+                        "Brutal lip-out! The cup literally spit it right back at him!"
+                ],
+                [
+                        "BOOTH",
+                        "360 degrees around the hole and it stays out! Unbelievable!"
+                ],
+                [
+                        "BOOTH",
+                        "Heartbreak on the green! It caught the edge and refused to fall!"
+                ],
+                [
+                        "BOOTH",
+                        "No! It’s halfway down the hole and pops back out!"
+                ],
+                [
+                        "BOOTH",
+                        "The golf gods are cruel today! A vicious lip-out!"
+                ],
+                [
+                        "BOOTH",
+                        "In and out! You could hear the groan from the gallery!"
+                ],
+                [
+                        "BOOTH",
+                        "Denied at the door! That ball defied the laws of gravity to stay out!"
+                ],
+                [
+                        "BOOTH",
+                        "So close! It horseshoed right around the cup!"
+                ],
+                [
+                        "BOOTH",
+                        "Robbed! Absolute highway robbery by the lip of the cup!"
+                ],
+                [
+                        "COLOR",
+                        "Why didn't you just go home?! That's your home! Are you too good for your home?!"
+                ],
+                [
+                        "COLOR",
+                        "That ball looked into the abyss, decided it wasn't ready, and climbed right back out!"
+                ],
+                [
+                        "COLOR",
+                        "If I were him, I’d snap my putter over my knee right now. Just saying."
+                ],
+                [
+                        "COLOR",
+                        "The cup had the 'Closed' sign hanging on the door for that one, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "That’s the golf equivalent of getting left at the altar!"
+                ],
+                [
+                        "COLOR",
+                        "Somebody check the cup for a tiny trampoline!"
+                ],
+                [
+                        "COLOR",
+                        "I felt my own soul leave my body watching that spin out."
+                ],
+                [
+                        "COLOR",
+                        "You can't hit a better putt than that—unless, of course, you hit one that actually goes in."
+                ],
+                [
+                        "COLOR",
+                        "That horseshoe is supposed to bring good luck, not existential dread!"
+                ],
+                [
+                        "COLOR",
+                        "Even the worms down there were ducking for cover, and it still stayed out!"
+                ]
+        ],
+        "short": [
+                [
+                        "BOOTH",
+                        "Left it short! Never up, never in!"
+                ],
+                [
+                        "BOOTH",
+                        "He decelerated right through impact—and it dies three feet shy!"
+                ],
+                [
+                        "BOOTH",
+                        "Way short of the target! Did he forget to eat his Wheaties today?"
+                ],
+                [
+                        "BOOTH",
+                        "Runs out of gas well before the hole! Still has some work left."
+                ],
+                [
+                        "BOOTH",
+                        "A timid stroke on the green—that never even had a chance!"
+                ],
+                [
+                        "BOOTH",
+                        "Pulled the parachute early! That ball stopped halfway there!"
+                ],
+                [
+                        "BOOTH",
+                        "Short! You can't make them if you don't get them to the hole!"
+                ],
+                [
+                        "BOOTH",
+                        "It’s tracking... it’s slowing down... and it’s dead in the water!"
+                ],
+                [
+                        "BOOTH",
+                        "Left it in the jaws—well, actually, about four feet short of the jaws!"
+                ],
+                [
+                        "BOOTH",
+                        "A disappointing lag putt—he’s still outside the leather!"
+                ],
+                [
+                        "COLOR",
+                        "Does your husband play golf, too? Give it a little muscle next time!"
+                ],
+                [
+                        "COLOR",
+                        "Hit it with your purse, Alice! That thing died halfway to the cup!"
+                ],
+                [
+                        "COLOR",
+                        "You know what they say: 100% of short putts don't go in. Brilliant analysis, I know."
+                ],
+                [
+                        "COLOR",
+                        "Did he hit that with a putter or a wet noodle?!"
+                ],
+                [
+                        "COLOR",
+                        "That ball ran out of energy faster than I do on a treadmill!"
+                ],
+                [
+                        "COLOR",
+                        "He babied it so much, it practically asked for a bedtime story!"
+                ],
+                [
+                        "COLOR",
+                        "Just tap it in! No, seriously, you actually have to tap it!"
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen glaciers move with more urgency than that golf ball."
+                ],
+                [
+                        "COLOR",
+                        "He was so scared of hitting it past the hole, he forgot to hit it to the hole!"
+                ],
+                [
+                        "COLOR",
+                        "Put your back into it, man! The hole isn't gonna walk over to meet the ball!"
+                ]
+        ],
+        "wild": [
+                [
+                        "BOOTH",
+                        "Oh no! A dead shank off the hosel! Duck!"
+                ],
+                [
+                        "BOOTH",
+                        "He topped it! That worm-burner didn't get six inches off the ground!"
+                ],
+                [
+                        "BOOTH",
+                        "Whiff! Nothing but air! Swing and a miss!"
+                ],
+                [
+                        "BOOTH",
+                        "Where is that going?! That’s a 90-degree angle straight into the woods!"
+                ],
+                [
+                        "BOOTH",
+                        "Disaster on the swing! He hit the big ball before the little ball!"
+                ],
+                [
+                        "BOOTH",
+                        "A catastrophic duck-hook! That ball is diving like a submarine!"
+                ],
+                [
+                        "BOOTH",
+                        "Cold-topped! It barely rolled past the ladies' tees!"
+                ],
+                [
+                        "BOOTH",
+                        "Sky-ball! It went higher than it went forward!"
+                ],
+                [
+                        "BOOTH",
+                        "Complete misfire! That clubface was wide open!"
+                ],
+                [
+                        "BOOTH",
+                        "Heads up on the adjacent fairway! Incoming projectile!"
+                ],
+                [
+                        "COLOR",
+                        "Well, he hit the ground first, which is technically a planet, so at least he didn't miss completely!"
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen better swings on a rusty playground set, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "Don't worry, folks, nobody was injured—except his pride, which is currently in critical condition."
+                ],
+                [
+                        "COLOR",
+                        "That wasn't a golf swing, that was a cry for help!"
+                ],
+                [
+                        "COLOR",
+                        "If he keeps hitting worm-burners like that, PETA is gonna file a complaint!"
+                ],
+                [
+                        "COLOR",
+                        "Right off the hosel! The deadliest word in the English language!"
+                ],
+                [
+                        "COLOR",
+                        "He lifted his head so fast he nearly gave himself whiplash!"
+                ],
+                [
+                        "COLOR",
+                        "Hey, look on the bright side: he’s still away! He gets to hit again immediately!"
+                ],
+                [
+                        "COLOR",
+                        "Did a bee sting him mid-backswing?! What on earth was that?!"
+                ],
+                [
+                        "COLOR",
+                        "Let’s never speak of that shot again. Burn the broadcast tape."
+                ]
+        ],
+        "power": [
+                [
+                        "BOOTH",
+                        "Maximum effort! He swung out of his shoes on that one!"
+                ],
+                [
+                        "BOOTH",
+                        "130 miles per hour clubhead speed! Pure violence!"
+                ],
+                [
+                        "BOOTH",
+                        "He took a rip at that like he was trying to chop down an oak tree!"
+                ],
+                [
+                        "BOOTH",
+                        "Full throttle! There was nothing left in the tank after that swing!"
+                ],
+                [
+                        "BOOTH",
+                        "He swung so hard his hat flew off!"
+                ],
+                [
+                        "BOOTH",
+                        "Unleashing the beast! Every muscle fiber went into that strike!"
+                ],
+                [
+                        "BOOTH",
+                        "Redline! That swing was clocked on police radar!"
+                ],
+                [
+                        "BOOTH",
+                        "He nearly twisted himself into a pretzel with that follow-through!"
+                ],
+                [
+                        "BOOTH",
+                        "All gas, no brakes! Look at the torque on that swing!"
+                ],
+                [
+                        "BOOTH",
+                        "He tried to knock the cover right off the golf ball!"
+                ],
+                [
+                        "COLOR",
+                        "If he misses the ball with a swing that hard, he’s gonna unscrew himself into the turf!"
+                ],
+                [
+                        "COLOR",
+                        "My spine just compressed three inches just watching that torque!"
+                ],
+                [
+                        "COLOR",
+                        "Easy, tiger! You're trying to hit a golf ball, not launch a satellite!"
+                ],
+                [
+                        "COLOR",
+                        "That’s the Happy Gilmore special—pure, unadulterated caveman physics!"
+                ],
+                [
+                        "COLOR",
+                        "Somebody check his shoelaces, because he nearly jumped right out of his cleats!"
+                ],
+                [
+                        "COLOR",
+                        "He swung so hard the earth's rotation just sped up by a millisecond!"
+                ],
+                [
+                        "COLOR",
+                        "That’s what happens when you drink four energy drinks before the front nine!"
+                ],
+                [
+                        "COLOR",
+                        "I don't know where it's going, Jim, but it's gonna get there in a hurry!"
+                ],
+                [
+                        "COLOR",
+                        "Take a deep breath, buddy—you look like you’re about to pass out from the G-force!"
+                ],
+                [
+                        "COLOR",
+                        "Swinging from his heels! Zero finesse, 100% testosterone!"
+                ]
+        ],
+        "ace": [
+                [
+                        "BOOTH",
+                        "IT’S IN THE HOLE! ACE! A HOLE IN ONE!"
+                ],
+                [
+                        "BOOTH",
+                        "ARE YOU KIDDING ME?! ONE HOP AND IN THE CUP!"
+                ],
+                [
+                        "BOOTH",
+                        "PERFECTION! A SINGLE STROKE FROM TEE TO CUP!"
+                ],
+                [
+                        "BOOTH",
+                        "HISTORY ON THE PAR THREE! IT DROPPED!"
+                ],
+                [
+                        "BOOTH",
+                        "UNBELIEVABLE! SLAM DUNK! RIGHT IN THE BOTTOM OF THE CUP!"
+                ],
+                [
+                        "BOOTH",
+                        "CALL THE FAMILY! CALL THE PRESS! THAT IS AN ACE!"
+                ],
+                [
+                        "BOOTH",
+                        "THE CROWD GOES ABSOLUTELY BERSERK! A HOLE IN ONE!"
+                ],
+                [
+                        "BOOTH",
+                        "ZERO PUTTS NEEDED! STRAIGHT INTO THE HEART OF THE CUP!"
+                ],
+                [
+                        "BOOTH",
+                        "MAGIC ON THE COURSE! HE JUST ACED IT!"
+                ],
+                [
+                        "BOOTH",
+                        "MARK DOWN A ONE! THE ULTIMATE SHOT IN GOLF!"
+                ],
+                [
+                        "COLOR",
+                        "I DON'T BELIEVE WHAT I JUST SAW! SOMEBODY PINCH ME!"
+                ],
+                [
+                        "COLOR",
+                        "BAR TAB IS ON HIM TONIGHT, FOLKS! DRINKS FOR EVERYBODY!"
+                ],
+                [
+                        "COLOR",
+                        "He didn't even need to bring his putter to the course today!"
+                ],
+                [
+                        "COLOR",
+                        "Buy a lottery ticket on the way home, kid, because the universe loves you right now!"
+                ],
+                [
+                        "COLOR",
+                        "Did that actually go in, or did I finally lose my mind?!"
+                ],
+                [
+                        "COLOR",
+                        "A Cinderella story! Tears in his eyes, I guess, as he lines up this—OH, IT WENT IN!"
+                ],
+                [
+                        "COLOR",
+                        "Better than most! Better than most! Actually, literally as good as it gets!"
+                ],
+                [
+                        "COLOR",
+                        "Frame the ball, retire the club, and walk straight to the clubhouse!"
+                ],
+                [
+                        "COLOR",
+                        "That’s one way to avoid three-putting, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "My voice just cracked like a teenager! What a moment!"
+                ]
+        ],
+        "eagle": [
+                [
+                        "BOOTH",
+                        "Drains it for eagle! Two under on the hole!"
+                ],
+                [
+                        "BOOTH",
+                        "Soaring like an eagle! What a phenomenal sequence of golf!"
+                ],
+                [
+                        "BOOTH",
+                        "It drops! A massive eagle to vault up the leaderboard!"
+                ],
+                [
+                        "BOOTH",
+                        "Two under par on a single hole! Brilliant execution!"
+                ],
+                [
+                        "BOOTH",
+                        "Right in the center of the cup—put a circle around that eagle!"
+                ],
+                [
+                        "BOOTH",
+                        "High-flying golf! He just shaved two strokes off in a flash!"
+                ],
+                [
+                        "BOOTH",
+                        "Eagle! The gallery is on its feet!"
+                ],
+                [
+                        "BOOTH",
+                        "Masterclass! From tee to green, that is how you dismantle a hole!"
+                ],
+                [
+                        "BOOTH",
+                        "Boom! Bottom of the cup for a glorious eagle!"
+                ],
+                [
+                        "BOOTH",
+                        "He makes it look easy—an absolute clinic for eagle!"
+                ],
+                [
+                        "COLOR",
+                        "Caw-caw! Fly like an eagle, baby! Two under!"
+                ],
+                [
+                        "COLOR",
+                        "That’s the kind of hole that makes you forget about the triple bogey you made twenty minutes ago!"
+                ],
+                [
+                        "COLOR",
+                        "Pure poetry in motion, Jim. Not a single wasted stroke."
+                ],
+                [
+                        "COLOR",
+                        "Somebody check his pulse, because that was ice-cold!"
+                ],
+                [
+                        "COLOR",
+                        "You buy the drinks, I'll carry your bag—that was big-league golf!"
+                ],
+                [
+                        "COLOR",
+                        "Two strokes under par? At this rate, he’s gonna win the green jacket!"
+                ],
+                [
+                        "COLOR",
+                        "That ball couldn't wait to get into the dark! Slam dunk!"
+                ],
+                [
+                        "COLOR",
+                        "I’m getting emotional over here, Jim. That was magnificent."
+                ],
+                [
+                        "COLOR",
+                        "Now that is how you attack a golf course!"
+                ],
+                [
+                        "COLOR",
+                        "Put it in the Louvre! That hole was a masterpiece!"
+                ]
+        ],
+        "birdie": [
+                [
+                        "BOOTH",
+                        "Birdie! Right in the heart of the cup!"
+                ],
+                [
+                        "BOOTH",
+                        "Circles another one! A smooth birdie on the card!"
+                ],
+                [
+                        "BOOTH",
+                        "Drops for birdie! Moving in the right direction!"
+                ],
+                [
+                        "BOOTH",
+                        "Tweet, tweet! Another birdie in the bank!"
+                ],
+                [
+                        "BOOTH",
+                        "Clean stroke, clean drop—that’s a well-earned birdie!"
+                ],
+                [
+                        "BOOTH",
+                        "One under on the hole! He’s heating up!"
+                ],
+                [
+                        "BOOTH",
+                        "Center cut! Nothing but the bottom of the cup for birdie!"
+                ],
+                [
+                        "BOOTH",
+                        "Capitalizes on a great approach—birdie!"
+                ],
+                [
+                        "BOOTH",
+                        "In it goes! Putting red numbers on the board!"
+                ],
+                [
+                        "BOOTH",
+                        "Text-book birdie! Makes the game look simple."
+                ],
+                [
+                        "COLOR",
+                        "Chirp, chirp! Put a little bird on the scorecard!"
+                ],
+                [
+                        "COLOR",
+                        "Now don't get cocky, kid—the next hole is waiting to humble you."
+                ],
+                [
+                        "COLOR",
+                        "Smooth as butter on a hot skillet, Jim."
+                ],
+                [
+                        "COLOR",
+                        "That’s the kind of putt that keeps you coming back every weekend!"
+                ],
+                [
+                        "COLOR",
+                        "Nothing better than hearing that rattle at the bottom of the cup!"
+                ],
+                [
+                        "COLOR",
+                        "One under! Keep this up and he might actually break 90!"
+                ],
+                [
+                        "COLOR",
+                        "Look at that fist pump! You’d think he just won the Masters!"
+                ],
+                [
+                        "COLOR",
+                        "Clean, crisp, and delicious. Like a cold beverage at the turn."
+                ],
+                [
+                        "COLOR",
+                        "He read that break like a cheap paperback novel!"
+                ],
+                [
+                        "COLOR",
+                        "Red numbers! Always look good on a scorecard."
+                ]
+        ],
+        "par": [
+                [
+                        "BOOTH",
+                        "Right in the middle for par. Steady as she goes."
+                ],
+                [
+                        "BOOTH",
+                        "Saves par! A solid grind on that hole."
+                ],
+                [
+                        "BOOTH",
+                        "Pars the hole—no harm, no foul."
+                ],
+                [
+                        "BOOTH",
+                        "Drops for par. Keeping the round intact."
+                ],
+                [
+                        "BOOTH",
+                        "Routine par! Nothing flashy, just gets the job done."
+                ],
+                [
+                        "BOOTH",
+                        "In for par. Moving right along to the next tee."
+                ],
+                [
+                        "BOOTH",
+                        "A hard-fought par! That feels like a birdie after that tee shot."
+                ],
+                [
+                        "BOOTH",
+                        "Clean par on the card. Boring golf is good golf."
+                ],
+                [
+                        "BOOTH",
+                        "Gets up and down to save par! Clutch putting."
+                ],
+                [
+                        "BOOTH",
+                        "Square on the number—a solid par."
+                ],
+                [
+                        "COLOR",
+                        "Par is your friend, Jim. Never apologize for a par."
+                ],
+                [
+                        "COLOR",
+                        "Well, he didn't gain any ground, and he didn't lose his mind. Call it a win!"
+                ],
+                [
+                        "COLOR",
+                        "As exciting as watching paint dry, and twice as effective."
+                ],
+                [
+                        "COLOR",
+                        "Sometimes a par feels like you just robbed a bank and got away clean."
+                ],
+                [
+                        "COLOR",
+                        "Steady Eddie over here! Keeping the wheels on the bus."
+                ],
+                [
+                        "COLOR",
+                        "Nothing wrong with a nice, quiet, stress-free—okay, it wasn't stress-free, but it's a par!"
+                ],
+                [
+                        "COLOR",
+                        "Mark it down and walk briskly to the next tee before the course realizes what happened."
+                ],
+                [
+                        "COLOR",
+                        "I’ll take eighteen of those in a row and go home happy every single time."
+                ],
+                [
+                        "COLOR",
+                        "Not bad! Didn't break anything, didn't lose a ball—great success!"
+                ],
+                [
+                        "COLOR",
+                        "Survival achieved. On to the next battlefield."
+                ]
+        ],
+        "bogey": [
+                [
+                        "BOOTH",
+                        "Drops for bogey. Giving one back to the course."
+                ],
+                [
+                        "BOOTH",
+                        "One over on the hole—a minor setback."
+                ],
+                [
+                        "BOOTH",
+                        "Bogey on the card. Could have been worse, could have been better."
+                ],
+                [
+                        "BOOTH",
+                        "Slips to a bogey. Just a few too many mistakes there."
+                ],
+                [
+                        "BOOTH",
+                        "In for bogey—let’s shake it off and move on."
+                ],
+                [
+                        "BOOTH",
+                        "A frustrating bogey after a decent start to the hole."
+                ],
+                [
+                        "BOOTH",
+                        "Marks down a bogey. The course wins this round."
+                ],
+                [
+                        "BOOTH",
+                        "One shot over par—damage mostly contained."
+                ],
+                [
+                        "BOOTH",
+                        "Taps in for bogey. Time to regroup."
+                ],
+                [
+                        "BOOTH",
+                        "A sloppy bogey—left a shot out there on the green."
+                ],
+                [
+                        "COLOR",
+                        "Hey, bogey is just par for the rest of us mortals, Jim!"
+                ],
+                [
+                        "COLOR",
+                        "Could be worse! He could be at work right now instead of golfing!"
+                ],
+                [
+                        "COLOR",
+                        "Just a flesh wound! Shake it off and blame the greenskeeper."
+                ],
+                [
+                        "COLOR",
+                        "That’s what happens when you three-putt from twenty feet."
+                ],
+                [
+                        "COLOR",
+                        "Put a little square around it and pretend it’s a modern art piece."
+                ],
+                [
+                        "COLOR",
+                        "Honestly, after watching his tee shot, a bogey feels like a miracle."
+                ],
+                [
+                        "COLOR",
+                        "One over? Shoot, I’d frame that scorecard and hang it on my fridge!"
+                ],
+                [
+                        "COLOR",
+                        "A little speed bump on the highway of life, Jim."
+                ],
+                [
+                        "COLOR",
+                        "Don't slam the putter, buddy—they're expensive to replace."
+                ],
+                [
+                        "COLOR",
+                        "It’s not a disaster, it’s just an 'unplanned scenic route' to the hole."
+                ]
+        ],
+        "blowup": [
+                [
+                        "BOOTH",
+                        "Finally! It’s in! Somebody break out the abacus to count those strokes!"
+                ],
+                [
+                        "BOOTH",
+                        "A catastrophic snowman on the scorecard! Pure carnage!"
+                ],
+                [
+                        "BOOTH",
+                        "The nightmare is over! Let’s never speak of this hole again!"
+                ],
+                [
+                        "BOOTH",
+                        "Double digits?! Folks, I’ve lost count of the strokes!"
+                ],
+                [
+                        "BOOTH",
+                        "An absolute trainwreck on the green—a devastating blowup!"
+                ],
+                [
+                        "BOOTH",
+                        "Mercy! The ball is finally in the hole!"
+                ],
+                [
+                        "BOOTH",
+                        "Wheels completely fell off on that one! What a collapse!"
+                ],
+                [
+                        "BOOTH",
+                        "Put me down for a... wait, how many was that? A lot!"
+                ],
+                [
+                        "BOOTH",
+                        "Total meltdown! That hole just ruined a perfectly good afternoon!"
+                ],
+                [
+                        "BOOTH",
+                        "It drops, and the entire gallery breathes a sigh of relief!"
+                ],
+                [
+                        "COLOR",
+                        "Do you think he’s gonna put his clubs on eBay tonight, or just throw them straight into the lake?"
+                ],
+                [
+                        "COLOR",
+                        "We’re gonna need a bigger scorecard, Jim! He ran out of boxes!"
+                ],
+                [
+                        "COLOR",
+                        "I haven't seen a disaster that bad since the Hindenburg!"
+                ],
+                [
+                        "COLOR",
+                        "Somebody call a medic, because his ego just flatlined!"
+                ],
+                [
+                        "COLOR",
+                        "Good news: you really got your money's worth on that hole! Lots of swings!"
+                ],
+                [
+                        "COLOR",
+                        "At what point do you just pick up the ball and walk to the parking lot?"
+                ],
+                [
+                        "COLOR",
+                        "That wasn't golf, that was a hostage situation!"
+                ],
+                [
+                        "COLOR",
+                        "Put me down for an 'X' and pass the aspirin!"
+                ],
+                [
+                        "COLOR",
+                        "I think the scorekeeper just ran out of ink!"
+                ],
+                [
+                        "COLOR",
+                        "Well, on the bright side, it literally can't get any worse... probably."
+                ]
+        ],
+        "mulligan": [
+                [
+                        "BOOTH",
+                        "Calling a mulligan! Rewinding the tape on that disaster!"
+                ],
+                [
+                        "BOOTH",
+                        "Breakfast ball! That previous shot never officially happened!"
+                ],
+                [
+                        "BOOTH",
+                        "Mulligan invoked! Let’s try this again from the top!"
+                ],
+                [
+                        "BOOTH",
+                        "Do-over! We are erasing that crime against golf from the record!"
+                ],
+                [
+                        "BOOTH",
+                        "Taking a mulligan—because honesty is overrated anyway!"
+                ],
+                [
+                        "BOOTH",
+                        "Resetting the tee! Player two has entered the game!"
+                ],
+                [
+                        "BOOTH",
+                        "Mulligan! Let’s pretend that was just a very realistic practice swing!"
+                ],
+                [
+                        "BOOTH",
+                        "Second chances! Stepping back up to the tee box!"
+                ],
+                [
+                        "BOOTH",
+                        "The dreaded mulligan! Let’s see if take two goes any better."
+                ],
+                [
+                        "BOOTH",
+                        "Erasing the evidence! Back on the tee with a fresh ball!"
+                ],
+                [
+                        "COLOR",
+                        "I didn't see anything! Did you see anything, Jim? Nope, my eyes were closed!"
+                ],
+                [
+                        "COLOR",
+                        "Ah, the ancient Scottish rule of 'Mulligan'—roughly translated as 'I refuse to accept reality'!"
+                ],
+                [
+                        "COLOR",
+                        "That wasn't a shot, that was just testing the wind direction with a golf ball!"
+                ],
+                [
+                        "COLOR",
+                        "Remember: it only counts if someone outside your foursome saw it!"
+                ],
+                [
+                        "COLOR",
+                        "First one didn't count—the sun was in my eyes, a bird chirped, and my socks are too tight!"
+                ],
+                [
+                        "COLOR",
+                        "Every golfer gets one free pass per hole... or until they run out of balls!"
+                ],
+                [
+                        "COLOR",
+                        "That’s called a 'provisional'—as in, I provisionally refuse to take a penalty stroke!"
+                ],
+                [
+                        "COLOR",
+                        "If a golf ball slices into the woods and nobody writes it down, did it really happen?"
+                ],
+                [
+                        "COLOR",
+                        "Take two! Action! And try not to embarrass yourself this time!"
+                ],
+                [
+                        "COLOR",
+                        "I love mulligans, Jim. Without them, I'd have quit this game thirty years ago!"
+                ]
+        ],
+        "approach": [
+                [
+                        "BOOTH",
+                        "Taking dead aim at the flagstick—let’s see if he has the distance dialed in."
+                ],
+                [
+                        "BOOTH",
+                        "High iron in the air, tracking straight toward the putting surface!"
+                ],
+                [
+                        "BOOTH",
+                        "Going pin-hunting from the fairway! Bold strategy here."
+                ],
+                [
+                        "BOOTH",
+                        "Ball is up! Let’s see if it carries the front bunker!"
+                ],
+                [
+                        "BOOTH",
+                        "Firing at the green—the gallery holds its breath!"
+                ],
+                [
+                        "BOOTH",
+                        "Mid-iron in hand, trying to throw a dart from downtown."
+                ],
+                [
+                        "BOOTH",
+                        "On its way! Looks like it’s got plenty of height on it."
+                ],
+                [
+                        "BOOTH",
+                        "Taking the aggressive line right over the trouble!"
+                ],
+                [
+                        "BOOTH",
+                        "Launching one toward the green—sit down, ball, sit down!"
+                ],
+                [
+                        "BOOTH",
+                        "Approach shot is airborne—now it’s up to gravity and prayer."
+                ],
+                [
+                        "COLOR",
+                        "Remember, kid: 'Be the ball.' Preferably a ball that likes short grass and hates sand."
+                ],
+                [
+                        "COLOR",
+                        "He’s clubbing up here, Jim, which means he’s either smart or terrified of the water."
+                ],
+                [
+                        "COLOR",
+                        "I love the swing, hate the aim, and I'm morbidly curious about the result."
+                ],
+                [
+                        "COLOR",
+                        "Time to see if all those hours at the driving range actually paid off."
+                ],
+                [
+                        "COLOR",
+                        "Just hit the big flat green part, buddy! The flagstick isn't going anywhere!"
+                ],
+                [
+                        "COLOR",
+                        "If this lands on the green, I’ll eat my headset on live television."
+                ],
+                [
+                        "COLOR",
+                        "You can’t score if you don't hit the dance floor—let’s see his moves."
+                ],
+                [
+                        "COLOR",
+                        "That’s a lot of club for this yardage, unless he’s aiming for the clubhouse patio."
+                ],
+                [
+                        "COLOR",
+                        "Be the right club today! Somebody tell that ball to bite!"
+                ],
+                [
+                        "COLOR",
+                        "Precision is key here, Jim, which is unfortunate given his track record today."
+                ]
+        ],
+        "longputt": [
+                [
+                        "BOOTH",
+                        "We’re measuring this putt in zip codes, folks!"
+                ],
+                [
+                        "BOOTH",
+                        "He’s gonna need a passport and a packed lunch to get this ball to the hole!"
+                ],
+                [
+                        "BOOTH",
+                        "From way downtown! Just trying to get this one inside the same area code!"
+                ],
+                [
+                        "BOOTH",
+                        "Rolling, rolling, rolling... this ball is taking a scenic tour of the green!"
+                ],
+                [
+                        "BOOTH",
+                        "A massive breaker from across the putting surface—let’s watch the speed!"
+                ],
+                [
+                        "BOOTH",
+                        "Did he just pull out a driver on the green?! No, just a 90-foot putt!"
+                ],
+                [
+                        "BOOTH",
+                        "It’s on a cross-country road trip toward the cup!"
+                ],
+                [
+                        "BOOTH",
+                        "Speed is everything on a putt this long—don't leave it halfway!"
+                ],
+                [
+                        "BOOTH",
+                        "Tracking across three different counties... can it get there?!"
+                ],
+                [
+                        "BOOTH",
+                        "A monster lag putt—survival is the name of the game here!"
+                ],
+                [
+                        "COLOR",
+                        "You know, Jim, NASA calculates shorter trajectories than this putt."
+                ],
+                [
+                        "COLOR",
+                        "If he makes this, the gallery is legally obligated to carry him off on their shoulders."
+                ],
+                [
+                        "COLOR",
+                        "Just cozy it up near the hole, buddy—nobody is asking you to be a hero."
+                ],
+                [
+                        "COLOR",
+                        "I’ve seen shorter par threes than this putt!"
+                ],
+                [
+                        "COLOR",
+                        "That ball has been rolling so long it’s gonna need an oil change before it stops."
+                ],
+                [
+                        "COLOR",
+                        "Read the green, feel the break, and pray you don't putt it right off the front edge!"
+                ],
+                [
+                        "COLOR",
+                        "A two-putt from here feels like an eagle, Jim. A three-putt feels inevitable."
+                ],
+                [
+                        "COLOR",
+                        "Somebody check the weather forecast on the other side of the green before he hits this!"
+                ],
+                [
+                        "COLOR",
+                        "Do not, I repeat, do not leave this twenty feet short!"
+                ],
+                [
+                        "COLOR",
+                        "That’s not a putt, that’s a Hail Mary with a flat stick!"
+                ]
+        ],
+        "recovery": [
+                [
+                        "BOOTH",
+                        "Out of the jailhouse! What a miraculous escape!"
+                ],
+                [
+                        "BOOTH",
+                        "He punched it through a gap the size of a keyhole!"
+                ],
+                [
+                        "BOOTH",
+                        "Incredible recovery! Turning a disaster into a playable shot!"
+                ],
+                [
+                        "BOOTH",
+                        "Back in business! He somehow hacked it out of the wilderness!"
+                ],
+                [
+                        "BOOTH",
+                        "Magic from the trouble! That ball had eyes!"
+                ],
+                [
+                        "BOOTH",
+                        "Escape artist! He found the one window through the trees!"
+                ],
+                [
+                        "BOOTH",
+                        "What a save! Getting it back into the short grass against all odds!"
+                ],
+                [
+                        "BOOTH",
+                        "From pure misery to the middle of the fairway—brilliant recovery!"
+                ],
+                [
+                        "BOOTH",
+                        "Threading the needle! That took guts and a lot of luck!"
+                ],
+                [
+                        "BOOTH",
+                        "Disaster averted! He’s back in play and still breathing!"
+                ],
+                [
+                        "COLOR",
+                        "Trees are 90% air, Jim, and he somehow found the exact 90% that isn't wood!"
+                ],
+                [
+                        "COLOR",
+                        "Call Harry Houdini, because we just witnessed the greatest escape act of the century!"
+                ],
+                [
+                        "COLOR",
+                        "Sometimes the smartest shot in golf is just taking your medicine and punching out sideways."
+                ],
+                [
+                        "COLOR",
+                        "I don't know how he got a club on that, and frankly, I don't think he does either!"
+                ],
+                [
+                        "COLOR",
+                        "Never give up, never surrender! That’s how you salvage a trainwreck!"
+                ],
+                [
+                        "COLOR",
+                        "My heart stopped when he swung through those branches—what a Houdini move!"
+                ],
+                [
+                        "COLOR",
+                        "You can't win the tournament with a recovery shot, Jim, but you can definitely keep from losing your mind."
+                ],
+                [
+                        "COLOR",
+                        "That’s pure street-fighting golf right there. Ugly, gritty, and effective!"
+                ],
+                [
+                        "COLOR",
+                        "He just turned a triple bogey into a realistic par look. Give that man a medal!"
+                ],
+                [
+                        "COLOR",
+                        "If at first you don't succeed, whack it out of the bushes and pretend that was your plan all along!"
+                ]
+        ]
+},
+
+
     };
 
     const broadcastState = {
       queue: [],
+      speaking: false,
+      activeItem: null,
+      speechWatchdog: null,
+      speechStartTimer: null,
       speakingUntil: 0,
       lastEventAt: {},
       lastLineByEvent: {},
       duckTimer: null,
-      captionTimer: null
+      captionTimer: null,
+      lastHoleIntro: -1,
+      lastShotAt: 0
     };
 
     function saveBroadcastCfg() {
@@ -4157,9 +6476,16 @@
     function syncAnnouncerButton() {
       const btn = document.getElementById('btn-announcer');
       if (!btn) return;
-      const toneLabel = { DRY_WIT: 'Wit', TOUR_BOOTH: 'TV', ARCADE: 'Arcade' }[broadcastCfg.tone] || 'TV';
+      const toneLabel = { AUGUSTA: 'Augusta', PLAYGROUND: 'Playground' }[broadcastCfg.tone] || 'Augusta';
       btn.textContent = broadcastCfg.enabled ? `🎙 ${toneLabel}` : '🎙 Off';
-      btn.title = 'Click: cycle tone (Wit/TV/Arcade) · Shift+Click: toggle on/off';
+      btn.title = 'Click: switch commentator (Augusta/Playground) · Shift+Click: toggle commentary';
+      const voiceBtn = document.getElementById('btn-announcer-voice');
+      if (voiceBtn) {
+        voiceBtn.textContent = broadcastCfg.voiceFallback ? '🔊 Voice On' : '🔇 Voice Off';
+        voiceBtn.title = 'Toggle spoken announcer voice; captions remain available';
+        voiceBtn.setAttribute('aria-pressed', String(!!broadcastCfg.voiceFallback));
+      }
+      btn.setAttribute('aria-pressed', String(!!broadcastCfg.enabled));
     }
 
     function duckAmbience(factor = 0.3, holdMs = 2400) {
@@ -4188,8 +6514,8 @@
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
       const hole = COURSES[state.holeIndex] || {};
       const club = CONFIG.CLUBS[state.clubIndex] || {};
-      const toneBank = COPY_BANK[broadcastCfg.tone] || COPY_BANK.DRY_WIT;
-      const pool = toneBank[event] || COPY_BANK.DRY_WIT[event] || [['BOOTH', 'Play continues.']];
+      const toneBank = COPY_BANK[broadcastCfg.tone] || COPY_BANK.AUGUSTA;
+      const pool = toneBank[event] || COPY_BANK.AUGUSTA[event] || [['BOOTH', 'Play continues.']];
       const candidates = pool.filter(([, txt]) => txt !== broadcastState.lastLineByEvent[event]);
       const [speaker, template] = (candidates.length ? candidates : pool)[
         Math.floor(Math.random() * (candidates.length ? candidates.length : pool.length))
@@ -4211,43 +6537,123 @@
         power: ctx.powerPct ?? 100,
         shape: (SHOT.shape[shotSel.shape] || 'straight').toLowerCase(),
         windShort: `${windSpeed}-mph ${windDirLabel}`,
-        windPhrase: windSpeed >= 9 ? `Brisk ${windSpeed}-mph ${windDirLabel}wind` : `${windSpeed}-mph breeze`
+        windPhrase: windSpeed >= 9 ? `Brisk ${windSpeed}-mph ${windDirLabel}wind` : `${windSpeed}-mph breeze`,
+        holeType: hole.par === 3 ? 'short-iron' : hole.par === 5 ? 'long' : 'opening',
+        parWord: hole.par === 3 ? 'three' : hole.par === 5 ? 'five' : 'four',
+        scoreRel: (() => {
+          if (ctx.scoreRel !== undefined && Number.isFinite(Number(ctx.scoreRel))) {
+            const n = Number(ctx.scoreRel); return n === 0 ? 'even par' : `${n > 0 ? '+' : ''}${n}`;
+          }
+          const scored = (state.scores || []).reduce((sum, v) => sum + (v == null ? 0 : Number(v)), 0);
+          const pars = (state.activeHoleIndices || []).reduce((sum, idx) => sum + (COURSES[idx]?.par || 4), 0);
+          const n = scored + (ctx.strokes ?? state.stroke) - pars;
+          return n === 0 ? 'even par' : `${n > 0 ? '+' : ''}${n}`;
+        })()
       };
 
       const line = template.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
       return { speaker, line };
     }
 
-    function speakLine(speaker, line) {
+    function getBroadcastVoice(speaker) {
+      if (!window.speechSynthesis || !speechSynthesis.getVoices) return null;
+      const voices = speechSynthesis.getVoices() || [];
+      const preferredName = speaker === 'COLOR' ? broadcastCfg.voiceColor : broadcastCfg.voiceBooth;
+      if (preferredName) {
+        const exact = voices.find(v => v.name === preferredName);
+        if (exact) return exact;
+      }
+      const english = voices.filter(v => /^en(-|_)/i.test(v.lang || ''));
+      // Prefer a second English voice for color when available; never assume a specific vendor voice exists.
+      if (speaker === 'COLOR' && english.length > 1) return english.find(v => v.name !== broadcastCfg.voiceBooth) || english[1];
+      return english.find(v => /natural|neural|premium|enhanced/i.test(v.name)) || english[0] || voices[0] || null;
+    }
+
+    function speakLine(speaker, line, item = {}) {
       const cap = document.getElementById('announcer-caption');
       if (cap) {
-        cap.textContent = `🎙 ${speaker} · ${line}`;
+        const label = `${broadcastCfg.tone} · ${speaker === 'COLOR' ? 'COLOR ANALYST' : 'PLAY-BY-PLAY'}`;
+        cap.innerHTML = `<span class="broadcast-tag">TURBO TURF · ${label}</span>`;
+        const message = document.createElement('span');
+        message.textContent = line;
+        cap.appendChild(message);
         cap.classList.add('show');
         clearTimeout(broadcastState.captionTimer);
-        broadcastState.captionTimer = setTimeout(() => cap.classList.remove('show'), 3600);
+        const duration = Math.min(7600, Math.max(3000, 1900 + line.length * 34));
+        broadcastState.captionTimer = setTimeout(() => cap.classList.remove('show'), duration);
       }
-      if (!broadcastCfg.voiceFallback || sfx.muted || !window.speechSynthesis) return;
+      if (!broadcastCfg.voiceFallback || !window.speechSynthesis) return false;
       try {
-        speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(line);
         u.lang = 'en-US';
-        u.rate = broadcastCfg.tone === 'ARCADE' ? 1.12 : 1.02;
-        u.pitch = speaker === 'COLOR' ? 0.84 : 0.96;
+        const arcade = broadcastCfg.tone === 'ARCADE';
+        const dry = broadcastCfg.tone === 'DRY_WIT';
+        const playground = broadcastCfg.tone === 'PLAYGROUND';
+        // Playground keeps the two roles distinct: lively booth lead, lower/drier color analyst.
+        u.rate = playground ? (speaker === 'COLOR' ? 1.06 : 1.01) : arcade ? (speaker === 'COLOR' ? 1.08 : 1.03) : dry ? 0.96 : (speaker === 'COLOR' ? 0.94 : 0.9);
+        u.pitch = playground ? (speaker === 'COLOR' ? 0.93 : 1.08) : arcade ? (speaker === 'COLOR' ? 1.12 : 0.98) : dry ? (speaker === 'COLOR' ? 0.91 : 1.02) : (speaker === 'COLOR' ? 0.86 : 0.96);
+        u.volume = 0.96;
+        const voice = getBroadcastVoice(speaker);
+        if (voice) u.voice = voice;
+        u.onend = () => finishBroadcastSpeech(item);
+        u.onerror = () => finishBroadcastSpeech(item);
+        broadcastState.activeItem = item;
+        // Clear a stalled or leftover utterance so it cannot block this line.
+        if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+        speechSynthesis.resume();
+        broadcastState.utterance = u; // hold a reference so end events are not lost
         speechSynthesis.speak(u);
-      } catch {}
+        const estimated = Math.max(4200, Math.min(20000, line.length * 90 / Math.max(0.75, u.rate) + 1800));
+        clearTimeout(broadcastState.speechWatchdog);
+        broadcastState.speechWatchdog = setTimeout(() => finishBroadcastSpeech(item), estimated);
+        return true;
+      } catch { return false; }
+    }
+
+    function finishBroadcastSpeech(item) {
+      if (!broadcastState.speaking || (item && broadcastState.activeItem !== item)) return;
+      clearTimeout(broadcastState.speechWatchdog);
+      broadcastState.speechWatchdog = null;
+      broadcastState.speaking = false;
+      broadcastState.activeItem = null;
+      broadcastState.speakingUntil = performance.now() + 420;
+      setTimeout(flushBroadcastQueue, 430);
     }
 
     function flushBroadcastQueue() {
-      const now = performance.now();
-      if (now < broadcastState.speakingUntil || !broadcastState.queue.length) return;
-      broadcastState.queue.sort((a, b) => b.priority - a.priority);
+      if (!broadcastCfg.enabled || broadcastState.speaking || !broadcastState.queue.length) return;
+      if (performance.now() < broadcastState.speakingUntil) return;
+      broadcastState.queue.sort((a, b) => b.priority - a.priority || a.at - b.at);
       const item = broadcastState.queue.shift();
+      // Events are short-lived. Do not announce a stale shot after the player has moved on.
+      if (performance.now() - item.at > (item.priority >= 80 ? 14000 : 9000)) {
+        setTimeout(flushBroadcastQueue, 0);
+        return;
+      }
       playStinger(item.event);
-      setTimeout(() => {
-        if (!broadcastCfg.enabled) return;
-        speakLine(item.speaker, item.line);
-      }, (STINGER_CONFIG[item.event]?.delay ?? 160));
-      broadcastState.speakingUntil = now + 1850;
+      const delay = STINGER_CONFIG[item.event]?.delay ?? 160;
+      broadcastState.speaking = true;
+      broadcastState.activeItem = item;
+      clearTimeout(broadcastState.speechStartTimer);
+      broadcastState.speechStartTimer = setTimeout(() => {
+        broadcastState.speechStartTimer = null;
+        if (!broadcastCfg.enabled) { finishBroadcastSpeech(item); return; }
+        const started = speakLine(item.speaker, item.line, item);
+        if (!started) finishBroadcastSpeech(item);
+      }, delay);
+    }
+
+    function interruptBroadcast(item) {
+      if (!broadcastState.speaking || !broadcastState.activeItem) return false;
+      if (item.priority < 90) return false;
+      clearTimeout(broadcastState.speechWatchdog);
+      clearTimeout(broadcastState.speechStartTimer);
+      broadcastState.speechStartTimer = null;
+      try { window.speechSynthesis?.cancel(); } catch {}
+      broadcastState.speaking = false;
+      broadcastState.activeItem = null;
+      broadcastState.speakingUntil = 0;
+      return true;
     }
 
     function commentate(event, chance = 1, ctx = {}) {
@@ -4259,8 +6665,17 @@
       broadcastState.lastEventAt[event] = now;
 
       const { speaker, line } = formatBroadcastLine(event, ctx);
-      if (prio >= 80) broadcastState.queue = [];
-      broadcastState.queue.push({ event, speaker, line, priority: prio, at: now });
+      const item = { event, speaker, line, priority: prio, at: now, holeIndex: state.holeIndex };
+      // Coalesce low-value chatter and keep only a compact, current broadcast queue.
+      if (prio < 75) broadcastState.queue = broadcastState.queue.filter(q => q.priority >= 75 || q.event !== event);
+      if (prio >= 85) broadcastState.queue = broadcastState.queue.filter(q => q.priority >= prio);
+      if (broadcastState.queue.length >= 7) {
+        const lowest = broadcastState.queue.reduce((m, q, i, a) => q.priority < a[m].priority ? i : m, 0);
+        if (broadcastState.queue[lowest].priority > prio) return;
+        broadcastState.queue.splice(lowest, 1);
+      }
+      broadcastState.queue.push(item);
+      interruptBroadcast(item);
       flushBroadcastQueue();
     }
 
@@ -4270,13 +6685,18 @@
         broadcastCfg.tone = BROADCAST_TONES[(idx + 1) % BROADCAST_TONES.length];
         saveBroadcastCfg();
         syncAnnouncerButton();
-        showCallout('BOOTH TONE', broadcastCfg.tone.replace('_', ' '));
+        showCallout('COMMENTATOR', broadcastCfg.tone.replace('_', ' '));
         return;
       }
       broadcastCfg.enabled = !broadcastCfg.enabled;
       saveBroadcastCfg();
       if (!broadcastCfg.enabled) {
         broadcastState.queue = [];
+        clearTimeout(broadcastState.speechWatchdog);
+        clearTimeout(broadcastState.speechStartTimer);
+        broadcastState.speechStartTimer = null;
+        broadcastState.speaking = false;
+        broadcastState.activeItem = null;
         try { window.speechSynthesis && speechSynthesis.cancel(); } catch {}
         document.getElementById('announcer-caption')?.classList.remove('show');
       }
@@ -5084,6 +7504,7 @@
         if (SIM) { state.phase = 'DONE'; return; }
 
         const finalTd = getTerrainData(pos.x, pos.z, holeIdx);
+        const priorLie = state.lie;
         state.lie = (finalTd.surface === 'TEE') ? 'FAIRWAY' : finalTd.surface;
         state.stroke += 1;
         state.phase = 'AIMING';
@@ -5102,10 +7523,16 @@
         if (!state.practice) {
           const left = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
           const settleCtx = { distYards: shotDistYds, remFt: Math.max(1, Math.round(left * 3)) };
-          if (club.isPutter) { if (left < 1.5) commentate('short', 0.7, settleCtx); }
+          if (club.isPutter) {
+            if (left < 1.5) commentate('short', 0.7, settleCtx);
+            else if (left >= 8) commentate('longputt', 0.72, settleCtx);
+          }
+          else if ((priorLie === 'SAND' || priorLie === 'ROUGH') && (state.lie === 'FAIRWAY' || state.lie === 'GREEN')) commentate('recovery', 0.72, settleCtx);
           else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', left <= 3 ? 1 : 0.6, settleCtx);
           else if (state.lie === 'SAND') commentate('sand', 0.8, settleCtx);
           else if (state.lie === 'ROUGH') commentate('rough', 0.4, settleCtx);
+          else if (club.isPutter && left >= 8) commentate('longputt', 0.72, settleCtx);
+          else if (state.lie === 'FAIRWAY' && left < Math.max(22, hole.greenRadius * 0.75)) commentate('approach', 0.72, settleCtx);
           else if (shotDistYds >= 255) commentate('bomb', 0.8, settleCtx);
         }
 
@@ -5185,7 +7612,7 @@
 
       galleryCheerUntil = performance.now() * 0.001 + 3.2;
       showCallout(term, `HOLE ${rPos + 1} COMPLETE IN ${finalStrokes}`);
-      commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup', 1, { strokes: finalStrokes });
+      commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup', 1, { strokes: finalStrokes, scoreRel: diff });
       state.phase = 'HOLE_OUT';
       updateHUD();
       const isLastHole = rPos >= state.activeHoleIndices.length - 1;
@@ -5951,6 +8378,20 @@
       e.currentTarget.blur();
       toggleAnnouncer(e.shiftKey);
     });
+    document.getElementById('btn-announcer-voice').addEventListener('click', e => {
+      e.currentTarget.blur();
+      broadcastCfg.voiceFallback = !broadcastCfg.voiceFallback;
+      if (!broadcastCfg.voiceFallback) {
+        try { window.speechSynthesis?.cancel(); } catch {}
+        broadcastState.speaking = false;
+        broadcastState.activeItem = null;
+        clearTimeout(broadcastState.speechWatchdog);
+        setTimeout(flushBroadcastQueue, 0);
+      }
+      saveBroadcastCfg();
+      syncAnnouncerButton();
+    });
+    if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => { /* voice list is resolved lazily */ };
     syncAnnouncerButton();
     document.getElementById('btn-pro').addEventListener('click', e => { e.currentTarget.blur(); toggleProMode(); });
     window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat) toggleProMode(); });
