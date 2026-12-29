@@ -2326,12 +2326,15 @@
       const gridLines = new THREE.LineSegments(gridGeo, gridMat);
       greenGridGroup.userData.gridMat = gridMat;
       greenGridGroup.add(gridLines);
-      const arrows = [], len = Math.hypot(hole.greenTilt.gx, hole.greenTilt.gz);
-      const dx = -hole.greenTilt.gx / len, dz = -hole.greenTilt.gz / len;
+      const arrows = [], n = new THREE.Vector3();
       const at = (x, z) => [x, getTerrainData(x, z, holeIdx).height + 0.07, z];
       for (let ox = -12; ox <= 12; ox += 6) for (let oz = -12; oz <= 12; oz += 6) {
         const x = hole.pin.x + ox + 1.5, z = hole.pin.z + oz + 1.5;
         if (Math.hypot(x - hole.pin.x, z - hole.pin.z) > r - 2) continue;
+        getTerrainNormal(x, z, holeIdx, n);
+        const g = Math.hypot(n.x, n.z);
+        if (g / n.y < 0.0035) continue; // nearly level: no arrow
+        const dx = n.x / g, dz = n.z / g; // local downhill
         const tip = at(x + dx * 0.8, z + dz * 0.8);
         arrows.push(...at(x - dx * 0.8, z - dz * 0.8), ...tip);
         [-1, 1].forEach(k => arrows.push(...tip, ...at(x + dx * 0.25 - dz * 0.4 * k, z + dz * 0.25 + dx * 0.4 * k)));
@@ -4771,7 +4774,7 @@
       if (onGreen) {
         const n = getTerrainNormal(state.ballPos.x, state.ballPos.z, state.holeIndex, new THREE.Vector3());
         const grade = Math.hypot(n.x, n.z) / Math.max(0.001, n.y) * 100;
-        const downhillX = -n.x, downhillZ = -n.z;
+        const downhillX = n.x, downhillZ = n.z;
         const angle = Math.atan2(downhillX, -downhillZ) + state.aimYaw;
         const dirs = ['↑','↗','→','↘','↓','↙','←','↖'];
         const idx = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
