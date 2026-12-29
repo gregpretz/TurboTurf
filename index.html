@@ -885,7 +885,7 @@
             this.output.connect(this.ctx.destination);
           }
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
+        if (this.ctx && this.ctx.state !== 'running') {
           this.ctx.resume();
         }
       }
@@ -5890,8 +5890,8 @@
 
     // Button & Keyboard Event Listeners
     document.addEventListener('pointerdown', e => {
+      sfx.init();
       if (!document.getElementById('modal-overlay').classList.contains('hidden')) {
-        sfx.init();
         if (!e.target.closest('#modal-cta-btn, #modal-resume-btn')) sfx.startMenuMusic();
       }
     }, { capture: true });
