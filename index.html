@@ -764,9 +764,16 @@
               <label><input type="radio" name="golfer-hand" value="LEFT"><span>Left</span></label>
             </div>
           </div>
-          <div class="setup-box" style="grid-column:1/-1;">
+          <div class="setup-box">
             <label class="setup-label" for="setup-commentator">Commentator</label>
             <select class="arcade-btn commentator-select" id="setup-commentator" style="display:block;width:100%;"><option value="AUGUSTA">Augusta</option><option value="IRISH_DAVE">Irish Dave</option><option value="TIN_CUP">Tin Cup</option><option value="PLAYGROUND">Playground</option><option value="OFF">Off</option></select>
+          </div>
+          <div class="setup-box">
+            <span class="setup-label">Pro mode</span>
+            <div class="radio-pill-group" role="radiogroup" aria-label="Pro mode">
+              <label><input type="radio" name="pro-mode" value="OFF" checked><span>Off</span></label>
+              <label><input type="radio" name="pro-mode" value="ON"><span>On</span></label>
+            </div>
           </div>
         </div>
         <div class="course-carousel-header">
@@ -3490,9 +3497,19 @@
     const camCurrentPos = new THREE.Vector3(0, 15, 180);
     const camCurrentLook = new THREE.Vector3(0, 5, 120);
 
+    let proMode = false;
+    try { proMode = localStorage.getItem('turboTurfPro') === 'on'; } catch {}
+    // Pro makes rough and sand cost more distance and spin (never during club calibration, when FLAT is set)
+    const PRO_LIES = { ROUGH: { powerMult: 0.76, spinMult: 0.50 }, SAND: { powerMult: 0.62, spinMult: 0.30 } };
+    function lieSurface(lie) {
+      const base = CONFIG.SURFACES[lie];
+      return !FLAT && proMode && PRO_LIES[lie] ? { ...base, ...PRO_LIES[lie] } : base;
+    }
+
     function randomizeWind(holeIdx) {
       const [minW, maxW] = COURSES[holeIdx].windRange;
       state.windSpeed = Math.floor(minW + Math.random() * (maxW - minW + 1));
+      if (proMode) state.windSpeed = Math.round(state.windSpeed * 1.4) + 2;
       state.windDir = Math.random() * Math.PI * 2;
     }
 
@@ -3508,16 +3525,16 @@
     function shotSidespin(lie) {
       if (isPutting()) return 0;
       const hand = state.handedness === 'LEFT' ? -1 : 1;
-      return [0, -1, 1][shotSel.shape] * hand * 1.7 * CONFIG.SURFACES[lie].spinMult;
+      return [0, -1, 1][shotSel.shape] * hand * 1.7 * lieSurface(lie).spinMult;
     }
     function shotBackspin(club, lie) {
       const mult = club.isPutter ? 1 : [1, 1.25, 1.4, -0.35][shotSel.spin];
-      return club.backspin * mult * CONFIG.SURFACES[lie].spinMult;
+      return club.backspin * mult * lieSurface(lie).spinMult;
     }
     // Applied once, at the first landing
     function applyLandingSpin(club, surface, vel) {
       if (club.isPutter || !shotSel.spin || surface === 'SAND' || surface === 'ROUGH') return;
-      const q = CONFIG.SURFACES[state.shotLie].spinMult; // poor lies give less spin
+      const q = lieSurface(state.shotLie).spinMult; // poor lies give less spin
       const green = surface === 'GREEN';
       const h = Math.hypot(vel.x, vel.z);
       if (h < 0.1) return;
@@ -3611,7 +3628,7 @@
       const elevYds = targetH - (state.ballPos.y - CONFIG.WORLD.BALL_RADIUS);
       const windAlongAim = Math.sin(state.windDir - yaw) * state.windSpeed;
       const windYds = -windAlongAim * 0.65;
-      const lieMult = CONFIG.SURFACES[state.lie]?.powerMult || 1.0;
+      const lieMult = lieSurface(state.lie)?.powerMult || 1.0;
       const playsLikeYards = Math.max(10, (targetDist + elevYds + windYds) / lieMult);
 
       // 3. Build eligible club list (no Putter; no Driver off rough/sand or short approaches)
@@ -3764,7 +3781,7 @@
     }
 
     function useMulligan() {
-      if (state.phase !== 'AIMING' || state.practice || !state.mulliganBackup || state.mulligansLeft <= 0) return;
+      if (proMode || state.phase !== 'AIMING' || state.practice || !state.mulliganBackup || state.mulligansLeft <= 0) return;
       const b = state.mulliganBackup;
       state.mulligansLeft -= 1;
       state.mulliganBackup = null;
@@ -7979,7 +7996,7 @@
       const totalPowerRatio = Math.max(0.08, Math.min(1.12, basePowerRatio + speedDelta));
       const displayPowerPct = Math.round(totalPowerRatio * 100);
       const isOverpower = Math.round(basePowerRatio * 100) > 100; // backswing only; tempo never penalizes
-      const errMult = isOverpower ? CONFIG.SWING.OVERPOWER_ERR_MULT : 1.0;
+      const errMult = (isOverpower ? (proMode ? 2.4 : CONFIG.SWING.OVERPOWER_ERR_MULT) : 1.0) * (proMode ? 1.5 : 1);
 
       // 4. Accuracy: Horizontal offset at impact sets initial push/pull azimuth
       const rawOffsetX = strikeX - swingTracker.startX;
@@ -8051,7 +8068,7 @@
       // 7. Launch Ball!
       const club = CONFIG.CLUBS[state.clubIndex];
       const lieProps = CONFIG.SURFACES[state.lie];
-      if (!state.practice && !state.tournamentMode && state.mulligansLeft > 0) {
+      if (!state.practice && !state.tournamentMode && !proMode && state.mulligansLeft > 0) {
         state.mulliganBackup = {
           pos: state.ballPos.clone(),
           stroke: state.stroke,
@@ -8119,7 +8136,7 @@
       const h = club.isPutter ? 0 : shotSel.height;
       const lieFx = getLiePhysics(club, yaw, lie);
       const loft = THREE.MathUtils.degToRad(Math.min(56, club.loftDeg * [1, 0.7, 1.35][h]) + lieFx.loft);
-      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : (power <= 1 ? Math.pow(power, 0.94) : 1 + ((club.overBoost || 1) - 1) * (power - 1) / 0.1)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h] * lieFx.power;
+      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : (power <= 1 ? Math.pow(power, 0.94) : 1 + ((club.overBoost || 1) - 1) * (power - 1) / 0.1)) * lieSurface(lie).powerMult * [1, 1.05, 0.93][h] * lieFx.power;
       const launchYaw = yaw + lieFx.yaw;
       return new THREE.Vector3(-Math.sin(launchYaw) * v * Math.cos(loft), v * Math.sin(loft), -Math.cos(launchYaw) * v * Math.cos(loft));
     }
@@ -8319,7 +8336,8 @@
 
         // Surface rolling friction
         const surf = CONFIG.SURFACES[td.surface] || CONFIG.SURFACES.FAIRWAY;
-        const combinedDrag = Math.min(surf.groundFriction, club.rollDrag);
+        let combinedDrag = Math.min(surf.groundFriction, club.rollDrag);
+        if (!FLAT && proMode && td.surface === 'GREEN') combinedDrag = 1 - (1 - combinedDrag) * 0.9;
         // Putting pace loses a little more energy at very low speed, preventing
         // unnaturally long creeping rolls while keeping fast putts lively.
         const speedNow = Math.hypot(vel.x, vel.z);
@@ -8640,16 +8658,18 @@
      * =========================================================================
      */
     let aimKey = '';
-    let proMode = false, ringWanted = true;
-    try { proMode = localStorage.getItem('turboTurfPro') === 'on'; } catch {}
+    let ringWanted = true;
     function showProButton() {
       document.getElementById('btn-pro').textContent = proMode ? '🏆 Pro: On' : '🏆 Pro: Off';
+      document.querySelectorAll('input[name="pro-mode"]').forEach(r => { r.checked = (r.value === 'ON') === proMode; });
+      document.getElementById('mode-casual').textContent = proMode ? 'Casual · No Mulligans in Pro' : 'Casual · 1 Mulligan';
     }
     function toggleProMode() {
       proMode = !proMode;
       try { localStorage.setItem('turboTurfPro', proMode ? 'on' : 'off'); } catch {}
       showProButton();
-      showCallout(proMode ? 'PRO MODE' : 'PRO MODE OFF', proMode ? 'NO RING OR PUTT DISTANCE' : 'ASSISTS BACK ON');
+      updateHUD();
+      showCallout(proMode ? 'PRO MODE' : 'PRO MODE OFF', proMode ? 'SHORT AIM LINE · NO MULLIGANS' : 'ASSISTS BACK ON');
     }
 
     function updateAimPreview() {
@@ -8666,7 +8686,7 @@
         state.holeIndex, state.clubIndex, state.lie,
         state.aimYaw.toFixed(3),
         state.ballPos.x.toFixed(3), state.ballPos.y.toFixed(3), state.ballPos.z.toFixed(3),
-        state.windSpeed, state.windDir.toFixed(3)
+        state.windSpeed, state.windDir.toFixed(3), proMode
       ].join();
       if (key === aimKey) return;
       aimKey = key;
@@ -8692,11 +8712,17 @@
       aimArcMat.dashSize = putting ? 0.45 : 1.6;
       aimArcMat.gapSize = putting ? 0.25 : 1.1;
       const attr = aimArcGeo.attributes.position;
-      const maxIdx = Math.max(0, path.length - 1);
+      let maxIdx = Math.max(0, path.length - 1);
+      if (proMode) {
+        const along = [0];
+        for (let i = 1; i < path.length; i++) along.push(along[i - 1] + path[i].distanceTo(path[i - 1]));
+        const cut = along[maxIdx] * 0.6, j = along.findIndex(d => d >= cut);
+        maxIdx = j > 0 ? j - 1 + (cut - along[j - 1]) / (along[j] - along[j - 1] || 1) : 0;
+      }
       for (let i = 0; i < aimArcPointsCount; i++) {
         // interpolate so short putt lines stay smooth
         const f = i / (aimArcPointsCount - 1) * maxIdx, k = Math.floor(f);
-        const pt = path[k].clone().lerp(path[Math.min(maxIdx, k + 1)], f - k);
+        const pt = path[k].clone().lerp(path[Math.min(path.length - 1, k + 1)], f - k);
         const groundY = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(pt.x, pt.z, state.holeIndex).height);
         attr.setXYZ(i, pt.x, Math.max(pt.y, groundY + 0.08), pt.z);
       }
@@ -9092,7 +9118,7 @@
       pracBtn.disabled = !(state.phase === 'AIMING' || (state.practice && state.phase === 'HOLE_OUT'));
 
       const mulBtn = document.getElementById('btn-mulligan');
-      if (state.tournamentMode) {
+      if (state.tournamentMode || proMode) {
         mulBtn.textContent = 'Tourney Mode';
         mulBtn.disabled = true;
       } else {
@@ -9115,7 +9141,7 @@
       document.getElementById('club-name').textContent = club.name;
       document.getElementById('club-carry-label').textContent = club.isPutter ? `MAX ${Math.round(puttRange() * 3)} FT` : `MAX ${club.targetYards} YD`;
 
-      const liePenalty = Math.round((1 - CONFIG.SURFACES[state.lie].powerMult) * 100);
+      const liePenalty = Math.round((1 - lieSurface(state.lie).powerMult) * 100);
       const penaltyTxt = liePenalty > 0 ? ` • -${liePenalty}% Lie` : '';
       document.getElementById('club-stats').textContent = `Loft ${club.loftDeg}°${penaltyTxt}`;
 
@@ -9407,6 +9433,9 @@
     });
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => { /* voice list is resolved lazily */ };
     syncAnnouncerButton();
+    document.querySelectorAll('input[name="pro-mode"]').forEach(r => r.addEventListener('change', () => {
+      if ((r.value === 'ON') !== proMode) toggleProMode();
+    }));
     document.getElementById('btn-pro').addEventListener('click', e => { e.currentTarget.blur(); toggleProMode(); });
     window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat) toggleProMode(); });
     showProButton();
