@@ -7482,15 +7482,42 @@
       });
     }
 
+    // Skip lines that contradict what actually happened on this shot.
+    function lineFits(event, text, c) {
+      const no = re => re.test(text);
+      if (event === 'tee' && c.roundPos > 0 && no(/first tee|opening (hole|swing)|opens things up|underway|clean scorecard|number one|right from the start|early on|out of the gate|welcome to the circus|honors/i)) return false;
+      if (!c.fromTee && no(/off the tee|from the tee|tee box|on the tee|to the tee|tee shot|teeing|hit three|re-tee|another peg|third shot|first tee|your drive|his drive/i)) return false;
+      if (c.fromTee && no(/from the fairway/i)) return false;
+      if (event === 'wild') {
+        if (no(/whiff|swing and a miss|topped|cold-topped|worm|sky-?ball|pop-?ups?\b|stratosphere|hosel|shank|behind the|big ball|hit the ground/i)) return false;
+        if (c.dir === 'right' && no(/hook|sharply left|left boundary/i)) return false;
+        if (c.dir === 'left' && no(/slice|sharply right/i)) return false;
+      }
+      if (event === 'rough' && no(/on the right/i)) return false;
+      if (event === 'sand' && c.remFt > 120 && no(/greenside|front bunker|short of the green|tucked pin/i)) return false;
+      if (event === 'recovery' && c.lie === 'GREEN' && no(/fairway/i)) return false;
+      if (event === 'longputt' && c.remFt < 80 && no(/ninety|seventy|90-foot/i)) return false;
+      if (c.par !== 3 && no(/par three/i)) return false;
+      if (c.par !== 4 && no(/take your four|par four/i)) return false;
+      if (c.par !== 5 && no(/par five/i)) return false;
+      if (event === 'bogey' && c.strokes !== 5 && no(/the five/i)) return false;
+      if (event === 'blowup' && ((c.strokes < 10 && no(/double digits/i)) || (c.strokes !== 8 && no(/snowman/i)))) return false;
+      return true;
+    }
+
     function formatBroadcastLine(event, ctx = {}) {
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
       const hole = COURSES[state.holeIndex] || {};
       const club = CONFIG.CLUBS[state.clubIndex] || {};
       const toneBank = COPY_BANK[broadcastCfg.tone] || COPY_BANK.AUGUSTA;
       const pool = toneBank[event] || COPY_BANK.AUGUSTA[event] || [['BOOTH', 'Play continues.']];
-      const candidates = pool.filter(([, txt]) => txt !== broadcastState.lastLineByEvent[event]);
-      const [speaker, template] = (candidates.length ? candidates : pool)[
-        Math.floor(Math.random() * (candidates.length ? candidates.length : pool.length))
+      const hereFt = Math.hypot((hole.pin?.x ?? 0) - state.ballPos.x, (hole.pin?.z ?? 0) - state.ballPos.z) * 3;
+      const fit = { roundPos: getRoundPos(), fromTee: ctx.fromTee ?? (event === 'tee' || state.lie === 'TEE'), dir: ctx.dir, lie: state.lie, par: hole.par || 4, strokes: ctx.strokes ?? state.stroke, remFt: ctx.remFt ?? hereFt };
+      const fitting = pool.filter(([, txt]) => lineFits(event, txt, fit));
+      const usable = fitting.length ? fitting : pool;
+      const candidates = usable.filter(([, txt]) => txt !== broadcastState.lastLineByEvent[event]);
+      const [speaker, template] = (candidates.length ? candidates : usable)[
+        Math.floor(Math.random() * (candidates.length ? candidates.length : usable.length))
       ];
       broadcastState.lastLineByEvent[event] = template;
 
@@ -8007,8 +8034,14 @@
       }
 
       showCallout(label, subLabel);
-      if (isOverpower) commentate('power', 0.5, { powerPct: displayPowerPct });
-      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 0.6, { powerPct: displayPowerPct });
+      const launchHole = COURSES[state.holeIndex];
+      const pinYds = Math.hypot(launchHole.pin.x - state.ballPos.x, launchHole.pin.z - state.ballPos.z);
+      if (CONFIG.CLUBS[state.clubIndex].isPutter) {
+        if (!state.practice && pinYds >= 8) commentate('longputt', 1, { remFt: Math.round(pinYds * 3) });
+      }
+      else if (isOverpower) commentate('power', 1, { powerPct: displayPowerPct });
+      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 1, { powerPct: displayPowerPct, dir: /SLICE|PUSH/.test(label) ? 'right' : 'left' });
+      else if (!state.practice && pinYds >= 30 && pinYds <= 220 && (state.lie === 'FAIRWAY' || (state.lie === 'TEE' && launchHole.par === 3))) commentate('approach', 1);
       swingReadout.textContent = `${label} (${displayPowerPct}%)`;
       swingInstruction.textContent = 'Ball in flight...';
 
@@ -8500,17 +8533,17 @@
         if (!state.practice) {
           const left = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
           const settleCtx = { distYards: shotDistYds, remFt: Math.max(1, Math.round(left * 3)) };
+          settleCtx.fromTee = priorLie === 'TEE';
           if (club.isPutter) {
-            if (left < 1.5) commentate('short', 0.7, settleCtx);
-            else if (left >= 8) commentate('longputt', 0.72, settleCtx);
+            // Only call it short if the ball never got to the hole.
+            const reached = (pos.x - hole.pin.x) * (hole.pin.x - state.shotStartPos.x) + (pos.z - hole.pin.z) * (hole.pin.z - state.shotStartPos.z);
+            if (reached < 0) commentate('short', 1, settleCtx);
           }
-          else if ((priorLie === 'SAND' || priorLie === 'ROUGH') && (state.lie === 'FAIRWAY' || state.lie === 'GREEN')) commentate('recovery', 0.72, settleCtx);
-          else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', left <= 3 ? 1 : 0.6, settleCtx);
-          else if (state.lie === 'SAND') commentate('sand', 0.8, settleCtx);
-          else if (state.lie === 'ROUGH') commentate('rough', 0.4, settleCtx);
-          else if (club.isPutter && left >= 8) commentate('longputt', 0.72, settleCtx);
-          else if (state.lie === 'FAIRWAY' && left < Math.max(22, hole.greenRadius * 0.75)) commentate('approach', 0.72, settleCtx);
-          else if (shotDistYds >= 255) commentate('bomb', 0.8, settleCtx);
+          else if ((priorLie === 'SAND' || priorLie === 'ROUGH') && (state.lie === 'FAIRWAY' || state.lie === 'GREEN')) commentate('recovery', 1, settleCtx);
+          else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', 1, settleCtx);
+          else if (state.lie === 'SAND') commentate('sand', 1, settleCtx);
+          else if (state.lie === 'ROUGH') commentate('rough', 1, settleCtx);
+          else if (priorLie === 'TEE' && hole.par > 3 && shotDistYds >= 255) commentate('bomb', 1, settleCtx);
         }
 
         aimAtPin();
