@@ -706,7 +706,7 @@
         <div id="club-stats">Loft 10.5° • High Roll</div>
       </div>
       <button class="club-step-btn" id="btn-club-next">▲</button>
-      <button class="club-step-btn" id="btn-top" aria-label="Top view, green read">🗺</button>
+      <button class="club-step-btn" id="btn-top" aria-label="Fly over from the ball to the pin">🗺</button>
     </div>
     <div class="controls-hint">
       <div><span class="key-cap">A</span>/<span class="key-cap">D</span> or <span class="key-cap">◀</span><span class="key-cap">▶</span> Aim &nbsp;•&nbsp; <span class="key-cap">W</span>/<span class="key-cap">S</span> Club</div>
@@ -3513,6 +3513,8 @@
       aimAtPin();
       autoSelectClub();
       state.phase = 'FLYOVER';
+      state.flyPath = null; // whole hole, from the tee
+      state.flyMs = 5000;
       state.flyStart = performance.now();
       const holeYds = Math.round(hole.spine.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - hole.spine[i].x, b.z - hole.spine[i].z), 0));
       const hazardBits = [];
@@ -4498,10 +4500,11 @@
       const desiredLook = new THREE.Vector3();
 
       if (state.phase === 'FLYOVER') {
-        const u = (performance.now() - state.flyStart) / 5000;
+        const u = (performance.now() - state.flyStart) / (state.flyMs || 5000);
         if (u >= 1) state.phase = 'AIMING';
-        const f = Math.min(0.999, u) * (hole.spine.length - 1), i = Math.floor(f);
-        const a = hole.spine[i], b = hole.spine[i + 1];
+        const path = state.flyPath || hole.spine;
+        const f = Math.min(0.999, u) * (path.length - 1), i = Math.floor(f);
+        const a = path[i], b = path[i + 1];
         const x = a.x + (b.x - a.x) * (f - i), z = a.z + (b.z - a.z) * (f - i);
         desiredPos.set(x, getTerrainData(x, z, state.holeIndex).height + 38, z + 55);
         desiredLook.set(x, 0, z - 25);
@@ -5160,13 +5163,20 @@
     document.getElementById('btn-practice').addEventListener('click', e => { e.target.blur(); togglePractice(); });
 
     const topHud = document.getElementById('top-hud');
-    let priorView = 0;
+    // 🗺: fly from the ball, along the rest of the hole, to the pin. Press again to skip.
     document.getElementById('btn-top').addEventListener('click', e => {
-      e.target.blur();
-      const top = VIEWS.indexOf('Overhead');
-      if (state.view === top) return setView(priorView);
-      priorView = state.view;
-      setView(top);
+      e.currentTarget.blur();
+      if (state.phase === 'FLYOVER') { state.phase = 'AIMING'; return; }
+      if (state.phase !== 'AIMING') return;
+      const hole = COURSES[state.holeIndex], pin = hole.pin;
+      const from = { x: state.ballPos.x, z: state.ballPos.z };
+      const toPin = p => Math.hypot(pin.x - p.x, pin.z - p.z);
+      const ahead = hole.spine.filter(p => toPin(p) > 5 && toPin(p) < toPin(from) - 20);
+      state.flyPath = [from, ...ahead, { x: pin.x, z: pin.z }];
+      state.flyMs = Math.max(2000, Math.min(5000, toPin(from) * 12));
+      state.flyStart = performance.now();
+      state.phase = 'FLYOVER';
+      showCallout('FLYOVER', `${Math.round(toPin(from))} YD TO THE PIN • TAP TO SKIP`);
     });
     document.getElementById('btn-view').addEventListener('click', e => { e.target.blur(); setView((state.view + 1) % VIEWS.length); });
     document.getElementById('btn-menu').addEventListener('click', () => topHud.classList.toggle('menu-open'));
