@@ -3771,59 +3771,317 @@
       resetSwingMeterUI();
       saveRoundState();
       showCallout('MULLIGAN!', 'SHOT REPLAYED · NO PENALTY');
-      ('mulligan');
+      commentate('mulligan');
     }
 
-    const LINES = {
-      tee: ["Grip it and pretend you meant it.", "Fresh hole, fresh excuses.", "No pressure. Only everyone is watching.", "Let's see what you've got. Gently.", "The fairway is the green stripe. Just saying."],
-      ace: ["HOLE IN ONE! Somebody check that ball for magnets!", "An ACE! Drinks are on you!"],
-      eagle: ["EAGLE! Who have you been paying?", "Eagle! Show-off!"],
-      birdie: ["Birdie! Look at you, being good at things.", "Tweet tweet! That's a birdie.", "Birdie! Frame that one."],
-      par: ["Par. Perfectly respectable. Yawn.", "Par. Your accountant would be proud.", "A par. Nothing to see here."],
-      bogey: ["Bogey. We've all been there. You, quite often.", "Just a bogey. Chin up.", "Bogey. Blame the wind."],
-      blowup: ["Let's just call that practice.", "I've stopped counting. The scorecard hasn't.", "Bold strategy. Lots of strokes."],
-      water: ["SPLOOSH! The fish say thank you.", "That ball has retired to a life at sea.", "Did you pack a snorkel?"],
-      ob: ["Out of bounds! Way out. Different postcode.", "That one's gone sightseeing.", "Fore! And I mean everybody!"],
-      sand: ["Beach day!", "Sand! Did you bring a bucket?", "Into the litter box it goes."],
-      rough: ["Into the salad.", "Lovely spot, if you're a rabbit.", "Have fun finding that."],
-      stiff: ["Ooh, that's snuggled right up to it!", "Tap-in city!", "Stop it. That's filthy."],
-      green: ["On the dance floor!", "Safely aboard. Well, well.", "Green! Even you look surprised."],
-      bomb: ["BOOM! That one left a vapor trail!", "Crushed it! The ball wants an apology."],
-      short: ["Did you putt that with a feather?", "Never up, never in!", "So close. Yet so not in."],
-      lip: ["LIP OUT! The hole said no thank you.", "Around and out! Cruel. Hilarious, but cruel."],
-      wild: ["Ooh, where's that going?", "That's got a mind of its own.", "Interesting line. Very artistic."],
-      power: ["Whoa, save some for later!", "Swinging out of your shoes!"],
-      mulligan: ["A mulligan. We saw nothing.", "Do-over! Very dignified."]
+    // =========================================================================
+    // TV BROADCAST + STINGER ENGINE
+    // =========================================================================
+    const BROADCAST_KEY = 'turboTurfBroadcast_v1';
+    const BROADCAST_TONES = ['DRY_WIT', 'TOUR_BOOTH', 'ARCADE'];
+
+    const broadcastCfg = (() => {
+      const def = { enabled: true, tone: 'DRY_WIT', voiceFallback: true };
+      try {
+        const saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
+        if (saved && typeof saved === 'object') return { ...def, ...saved };
+        if (localStorage.getItem('turboTurfAnnouncer') === 'off') def.enabled = false;
+      } catch {}
+      return def;
+    })();
+
+    const STINGER_CONFIG = {
+      tee:      { notes: [392.00, 523.25],                   type: 'triangle', dur: 0.14, gain: 0.08, gap: 0.07, duck: 0.35, delay: 140 },
+      bomb:     { notes: [440.00, 554.37, 659.25],           type: 'triangle', dur: 0.16, gain: 0.10, gap: 0.06, duck: 0.25, delay: 180 },
+      green:    { notes: [587.33, 783.99],                   type: 'sine',     dur: 0.18, gain: 0.08, gap: 0.08, duck: 0.35, delay: 160 },
+      stiff:    { notes: [523.25, 659.25, 880.00],           type: 'sine',     dur: 0.18, gain: 0.09, gap: 0.07, duck: 0.30, delay: 180 },
+      sand:     { notes: [293.66, 220.00],                   type: 'sawtooth', dur: 0.13, gain: 0.05, gap: 0.06, duck: 0.40, delay: 200 },
+      rough:    { notes: [261.63, 233.08],                   type: 'triangle', dur: 0.14, gain: 0.05, gap: 0.06, duck: 0.40, delay: 200 },
+      water:    { notes: [329.63, 246.94, 164.81],           type: 'sine',     dur: 0.22, gain: 0.07, gap: 0.09, duck: 0.20, delay: 320 },
+      ob:       { notes: [220.00, 185.00, 146.83],           type: 'sawtooth', dur: 0.18, gain: 0.05, gap: 0.08, duck: 0.25, delay: 220 },
+      lip:      { notes: [659.25, 587.33, 493.88],           type: 'triangle', dur: 0.12, gain: 0.07, gap: 0.05, duck: 0.30, delay: 180 },
+      short:    { notes: [349.23, 329.63],                   type: 'sine',     dur: 0.16, gain: 0.06, gap: 0.08, duck: 0.40, delay: 180 },
+      wild:     { notes: [466.16, 392.00],                   type: 'triangle', dur: 0.11, gain: 0.06, gap: 0.06, duck: 0.35, delay: 160 },
+      power:    { notes: [293.66, 440.00, 293.66],           type: 'sawtooth', dur: 0.10, gain: 0.05, gap: 0.05, duck: 0.35, delay: 150 },
+      par:      { notes: [440.00, 440.00],                   type: 'triangle', dur: 0.18, gain: 0.07, gap: 0.10, duck: 0.35, delay: 360 },
+      birdie:   { notes: [523.25, 659.25, 783.99],           type: 'triangle', dur: 0.20, gain: 0.09, gap: 0.08, duck: 0.20, delay: 460 },
+      eagle:    { notes: [523.25, 659.25, 783.99, 1046.5],   type: 'triangle', dur: 0.24, gain: 0.11, gap: 0.08, duck: 0.15, delay: 560 },
+      ace:      { notes: [523.25, 783.99, 1046.5, 1318.5, 1567.98], type: 'triangle', dur: 0.28, gain: 0.12, gap: 0.09, duck: 0.12, delay: 650 },
+      bogey:    { notes: [392.00, 349.23, 311.13],           type: 'triangle', dur: 0.16, gain: 0.07, gap: 0.08, duck: 0.30, delay: 380 },
+      blowup:   { notes: [246.94, 220.00, 196.00, 164.81],   type: 'sawtooth', dur: 0.18, gain: 0.05, gap: 0.09, duck: 0.25, delay: 400 },
+      mulligan: { notes: [493.88, 659.25],                   type: 'sine',     dur: 0.14, gain: 0.07, gap: 0.06, duck: 0.40, delay: 120 }
     };
-    const ANNOUNCER_KEY = 'turboTurfAnnouncer';
-    let announcerOn = true, captionTimer = null;
-    const lastSaid = {};
-    try { announcerOn = localStorage.getItem(ANNOUNCER_KEY) !== 'off'; } catch {}
 
-    function commentate(event, chance = 1) {
-      if (!announcerOn || Math.random() > chance) return;
-      const pool = LINES[event].filter(l => l !== lastSaid[event]);
-      const line = lastSaid[event] = pool[Math.floor(Math.random() * pool.length)];
-      const cap = document.getElementById('announcer-caption');
-      cap.textContent = '🎙 ' + line;
-      cap.classList.add('show');
-      clearTimeout(captionTimer);
-      captionTimer = setTimeout(() => cap.classList.remove('show'), 3200);
-      if (sfx.muted || !window.speechSynthesis) return;
-      speechSynthesis.cancel(); // newest moment wins
-      const u = new SpeechSynthesisUtterance(line);
-      u.lang = 'en-US'; u.rate = 1.00; u.pitch = 0.75;
-      speechSynthesis.speak(u);
+    const EVENT_PRIORITY = {
+      ace: 100, eagle: 95, water: 85, ob: 85, lip: 80, birdie: 75,
+      blowup: 70, bogey: 65, par: 60, stiff: 58, bomb: 55, sand: 50,
+      power: 48, wild: 45, green: 40, rough: 35, short: 32, tee: 30, mulligan: 25
+    };
+
+    const COPY_BANK = {
+      DRY_WIT: {
+        tee: [
+          ['BOOTH', 'Hole {holeNum}, par {par} at {course}. Grip it and pretend you meant it.'],
+          ['COLOR', '{windPhrase} on {holeName}. Fresh hole, same excuses.'],
+          ['BOOTH', '{holeName}. The fairway is the green stripe—just in case you forgot.']
+        ],
+        bomb: [
+          ['BOOTH', 'Tracer reads {dist} yards. That ball owes someone an apology.'],
+          ['COLOR', '{dist} yards? Even the rangefinder looked embarrassed.']
+        ],
+        green: [
+          ['BOOTH', 'Safely aboard from {dist} out. Technically a GIR.'],
+          ['COLOR', 'On the dance floor. Try not to three-putt the drama.']
+        ],
+        stiff: [
+          ['COLOR', '{remFt} feet left. Stop it—that is aggressively polite.'],
+          ['BOOTH', 'Snuggled right up to it. Tap-in city.']
+        ],
+        sand: [
+          ['COLOR', 'Beach day at {holeName}. Hope you packed a rake.'],
+          ['BOOTH', 'Into the bunker. The scorecard just sighed.']
+        ],
+        rough: [
+          ['COLOR', 'Into the salad. Great lie if you are a rabbit.'],
+          ['BOOTH', 'Thick rough. Time to muscle a {club} and pray.']
+        ],
+        water: [
+          ['BOOTH', 'Splashdown. The fish say thank you.'],
+          ['COLOR', 'That ball has retired to a life at sea.']
+        ],
+        ob: [
+          ['BOOTH', 'Out of bounds. Different zip code, same penalty.'],
+          ['COLOR', 'Fore—and I mean the next county over.']
+        ],
+        lip: [
+          ['COLOR', 'Lip out. The cup politely declined.'],
+          ['BOOTH', 'Around the rim and out. Cruel, yet deeply on-brand.']
+        ],
+        short: [
+          ['COLOR', '{remFt} feet short. Never up, never in.'],
+          ['BOOTH', 'Left it on the doorstep. Classic.']
+        ],
+        wild: [
+          ['COLOR', 'Interesting {shape} line. Very artistic.'],
+          ['BOOTH', 'That one had opinions of its own.']
+        ],
+        power: [
+          ['COLOR', 'Over {power}%—swinging right out of the spikes.'],
+          ['BOOTH', 'Easy tempo. You are not hitting a 2-iron out of a phone booth.']
+        ],
+        ace: [
+          ['BOOTH', 'HOLE IN ONE! Someone check that ball for magnets.'],
+          ['COLOR', 'Ace on {holeName}. Drinks are officially on the booth.']
+        ],
+        eagle: [
+          ['BOOTH', 'Eagle in {strokes}. Who have you been paying?'],
+          ['COLOR', 'Under-par fireworks. Put that on the fridge.']
+        ],
+        birdie: [
+          ['BOOTH', 'Birdie in {strokes}. Respectable—don’t let it go to your head.'],
+          ['COLOR', 'Circle that number and move on.']
+        ],
+        par: [
+          ['BOOTH', 'Par. Your accountant would be thrilled.'],
+          ['COLOR', 'Nothing to see here. Clean, quiet, forgettable.']
+        ],
+        bogey: [
+          ['COLOR', 'Bogey. Blame the {windShort} breeze and walk briskly.'],
+          ['BOOTH', 'One over. We have all been there.']
+        ],
+        blowup: [
+          ['COLOR', '{strokes} strokes. Let us just call that course research.'],
+          ['BOOTH', 'I have stopped counting. The pencil is tired.']
+        ],
+        mulligan: [
+          ['BOOTH', 'Mulligan invoked. The broadcast saw nothing.'],
+          ['COLOR', 'Do-over. Very dignified.']
+        ]
+      },
+      TOUR_BOOTH: {
+        tee:      [['BOOTH', 'Opening tee shot on {holeName}, par {par}. {windPhrase}.']],
+        bomb:     [['BOOTH', 'Massive drive—{dist} yards down the corridor.']],
+        green:    [['BOOTH', 'Clean approach onto the putting surface.']],
+        stiff:    [['BOOTH', 'Dialed in to {remFt} feet. Superb proximity.']],
+        sand:     [['BOOTH', 'Short-sided in the greenside bunker.']],
+        rough:    [['BOOTH', 'Into the primary cut. Control is the priority.']],
+        water:    [['BOOTH', 'In the hazard. Penalty drop coming up.']],
+        ob:       [['BOOTH', 'Ball lost out of bounds. Stroke and distance.']],
+        lip:      [['BOOTH', 'Burned the edge—that one stayed out.']],
+        short:    [['BOOTH', 'Came up {remFt} feet shy of the cup.']],
+        wild:     [['BOOTH', 'Off-line start with some {shape} movement.']],
+        power:    [['BOOTH', 'Aggressive turn at {power}%—balance suffered.']],
+        ace:      [['BOOTH', 'Unbelievable—a hole-in-one on {holeName}!']],
+        eagle:    [['BOOTH', 'Two under for the hole. Sensational golf.']],
+        birdie:   [['BOOTH', 'Converts for birdie in {strokes}.']],
+        par:      [['BOOTH', 'Steady par save.']],
+        bogey:    [['BOOTH', 'Drops a shot for bogey.']],
+        blowup:   [['BOOTH', 'A tough finish in {strokes}.']],
+        mulligan: [['BOOTH', 'Replay granted under casual rules.']]
+      },
+      ARCADE: {
+        tee:      [['BOOTH', 'LOCKED IN! {holeName} — SEND IT!']],
+        bomb:     [['COLOR', 'TURBO CARRY! {dist} YARDS!']],
+        green:    [['BOOTH', 'GREEN IN REG!']],
+        stiff:    [['COLOR', 'LASER! {remFt} FT TO PAYDAY!']],
+        sand:     [['COLOR', 'SAND TRAP!']],
+        rough:    [['COLOR', 'WEED WHACKER TIME!']],
+        water:    [['BOOTH', 'SPLASH PENALTY!']],
+        ob:       [['BOOTH', 'OUT OF BOUNDS!']],
+        lip:      [['COLOR', 'NO WAY! LIP OUT!']],
+        short:    [['COLOR', 'FEDERER TOUCH—TOO SOFT!']],
+        wild:     [['COLOR', 'MAX CURVE!']],
+        power:    [['BOOTH', 'REDLINE SWING!']],
+        ace:      [['BOOTH', 'ACE! TOTAL MELTDOWN!']],
+        eagle:    [['BOOTH', 'EAGLE! ARCADE GOLD!']],
+        birdie:   [['BOOTH', 'BIRDIE!']],
+        par:      [['BOOTH', 'PAR!']],
+        bogey:    [['BOOTH', 'BOGEY!']],
+        blowup:   [['BOOTH', 'ROUGH ONE! {strokes} STROKES!']],
+        mulligan: [['BOOTH', 'RESET!']]
+      }
+    };
+
+    const broadcastState = {
+      queue: [],
+      speakingUntil: 0,
+      lastEventAt: {},
+      lastLineByEvent: {},
+      duckTimer: null,
+      captionTimer: null
+    };
+
+    function saveBroadcastCfg() {
+      try { localStorage.setItem(BROADCAST_KEY, JSON.stringify(broadcastCfg)); } catch {}
     }
 
-    function toggleAnnouncer() {
-      announcerOn = !announcerOn;
-      try { localStorage.setItem(ANNOUNCER_KEY, announcerOn ? 'on' : 'off'); } catch {}
-      if (!announcerOn) {
-        window.speechSynthesis && speechSynthesis.cancel();
-        document.getElementById('announcer-caption').classList.remove('show');
+    function syncAnnouncerButton() {
+      const btn = document.getElementById('btn-announcer');
+      if (!btn) return;
+      const toneLabel = { DRY_WIT: 'Wit', TOUR_BOOTH: 'TV', ARCADE: 'Arcade' }[broadcastCfg.tone] || 'TV';
+      btn.textContent = broadcastCfg.enabled ? `🎙 ${toneLabel}` : '🎙 Off';
+      btn.title = 'Click: cycle tone (Wit/TV/Arcade) · Shift+Click: toggle on/off';
+    }
+
+    function duckAmbience(factor = 0.3, holdMs = 2400) {
+      if (!sfx.ctx || !sfx.ambientBed) return;
+      const now = sfx.ctx.currentTime;
+      sfx.ambientBed.gain.gain.setTargetAtTime(0.025 * factor, now, 0.08);
+      clearTimeout(broadcastState.duckTimer);
+      broadcastState.duckTimer = setTimeout(() => {
+        if (sfx.ambientBed && sfx.ctx) {
+          sfx.ambientBed.gain.gain.setTargetAtTime(0.025, sfx.ctx.currentTime, 0.25);
+        }
+      }, holdMs);
+    }
+
+    function playStinger(event) {
+      const cfg = STINGER_CONFIG[event] || STINGER_CONFIG.par;
+      if (sfx.muted) return;
+      sfx.init();
+      duckAmbience(cfg.duck, cfg.delay + cfg.notes.length * 180 + 1100);
+      cfg.notes.forEach((freq, i) => {
+        sfx.playTone(freq, freq * 1.005, cfg.dur, cfg.type, cfg.gain, i * cfg.gap);
+      });
+    }
+
+    function formatBroadcastLine(event, ctx = {}) {
+      const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
+      const hole = COURSES[state.holeIndex] || {};
+      const club = CONFIG.CLUBS[state.clubIndex] || {};
+      const toneBank = COPY_BANK[broadcastCfg.tone] || COPY_BANK.DRY_WIT;
+      const pool = toneBank[event] || COPY_BANK.DRY_WIT[event] || [['BOOTH', 'Play continues.']];
+      const candidates = pool.filter(([, txt]) => txt !== broadcastState.lastLineByEvent[event]);
+      const [speaker, template] = (candidates.length ? candidates : pool)[
+        Math.floor(Math.random() * (candidates.length ? candidates.length : pool.length))
+      ];
+      broadcastState.lastLineByEvent[event] = template;
+
+      const distToPin = Math.hypot((hole.pin?.x ?? 0) - state.ballPos.x, (hole.pin?.z ?? 0) - state.ballPos.z);
+      const windSpeed = ctx.windSpeed ?? state.windSpeed;
+      const windDirLabel = Math.abs(Math.sin(state.windDir - state.aimYaw)) > 0.65 ? 'cross' : (Math.cos(state.windDir - state.aimYaw) > 0 ? 'tail' : 'head');
+      const vars = {
+        holeNum: getRoundPos() + 1,
+        holeName: hole.name || 'HOLE',
+        par: hole.par || 4,
+        course: pack.name || 'TOUR LINKS',
+        club: club.name || 'CLUB',
+        dist: ctx.distYards ?? Math.round(distToPin),
+        remFt: ctx.remFt ?? Math.max(1, Math.round(distToPin * 3)),
+        strokes: ctx.strokes ?? state.stroke,
+        power: ctx.powerPct ?? 100,
+        shape: (SHOT.shape[shotSel.shape] || 'straight').toLowerCase(),
+        windShort: `${windSpeed}-mph ${windDirLabel}`,
+        windPhrase: windSpeed >= 9 ? `Brisk ${windSpeed}-mph ${windDirLabel}wind` : `${windSpeed}-mph breeze`
+      };
+
+      const line = template.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+      return { speaker, line };
+    }
+
+    function speakLine(speaker, line) {
+      const cap = document.getElementById('announcer-caption');
+      if (cap) {
+        cap.textContent = `🎙 ${speaker} · ${line}`;
+        cap.classList.add('show');
+        clearTimeout(broadcastState.captionTimer);
+        broadcastState.captionTimer = setTimeout(() => cap.classList.remove('show'), 3600);
       }
-      document.getElementById('btn-announcer').textContent = announcerOn ? '🎙 Announcer' : '🎙 Off';
+      if (!broadcastCfg.voiceFallback || sfx.muted || !window.speechSynthesis) return;
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(line);
+        u.lang = 'en-US';
+        u.rate = broadcastCfg.tone === 'ARCADE' ? 1.12 : 1.02;
+        u.pitch = speaker === 'COLOR' ? 0.84 : 0.96;
+        speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function flushBroadcastQueue() {
+      const now = performance.now();
+      if (now < broadcastState.speakingUntil || !broadcastState.queue.length) return;
+      broadcastState.queue.sort((a, b) => b.priority - a.priority);
+      const item = broadcastState.queue.shift();
+      playStinger(item.event);
+      setTimeout(() => {
+        if (!broadcastCfg.enabled) return;
+        speakLine(item.speaker, item.line);
+      }, (STINGER_CONFIG[item.event]?.delay ?? 160));
+      broadcastState.speakingUntil = now + 1850;
+    }
+
+    function commentate(event, chance = 1, ctx = {}) {
+      if (!broadcastCfg.enabled || Math.random() > chance) return;
+      const now = performance.now();
+      const prio = EVENT_PRIORITY[event] ?? 30;
+      const lastAt = broadcastState.lastEventAt[event] ?? 0;
+      if (prio < 75 && now - lastAt < 2600) return;
+      broadcastState.lastEventAt[event] = now;
+
+      const { speaker, line } = formatBroadcastLine(event, ctx);
+      if (prio >= 80) broadcastState.queue = [];
+      broadcastState.queue.push({ event, speaker, line, priority: prio, at: now });
+      flushBroadcastQueue();
+    }
+
+    function toggleAnnouncer(toggleEnabled = false) {
+      if (!toggleEnabled && broadcastCfg.enabled) {
+        const idx = BROADCAST_TONES.indexOf(broadcastCfg.tone);
+        broadcastCfg.tone = BROADCAST_TONES[(idx + 1) % BROADCAST_TONES.length];
+        saveBroadcastCfg();
+        syncAnnouncerButton();
+        showCallout('BOOTH TONE', broadcastCfg.tone.replace('_', ' '));
+        return;
+      }
+      broadcastCfg.enabled = !broadcastCfg.enabled;
+      saveBroadcastCfg();
+      if (!broadcastCfg.enabled) {
+        broadcastState.queue = [];
+        try { window.speechSynthesis && speechSynthesis.cancel(); } catch {}
+        document.getElementById('announcer-caption')?.classList.remove('show');
+      }
+      syncAnnouncerButton();
     }
 
     function loadHole(idx) {
@@ -4153,8 +4411,8 @@
       }
 
       showCallout(label, subLabel);
-      if (isOverpower) commentate('power', 0.5);
-      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 0.6);
+      if (isOverpower) commentate('power', 0.5, { powerPct: displayPowerPct });
+      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 0.6, { powerPct: displayPowerPct });
       swingReadout.textContent = `${label} (${displayPowerPct}%)`;
       swingInstruction.textContent = 'Ball in flight...';
 
@@ -4644,11 +4902,12 @@
 
         if (!state.practice) {
           const left = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
-          if (club.isPutter) { if (left < 1.5) commentate('short', 0.7); }
-          else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', left <= 3 ? 1 : 0.6);
-          else if (state.lie === 'SAND') commentate('sand', 0.8);
-          else if (state.lie === 'ROUGH') commentate('rough', 0.4);
-          else if (shotDistYds >= 255) commentate('bomb', 0.8);
+          const settleCtx = { distYards: shotDistYds, remFt: Math.max(1, Math.round(left * 3)) };
+          if (club.isPutter) { if (left < 1.5) commentate('short', 0.7, settleCtx); }
+          else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', left <= 3 ? 1 : 0.6, settleCtx);
+          else if (state.lie === 'SAND') commentate('sand', 0.8, settleCtx);
+          else if (state.lie === 'ROUGH') commentate('rough', 0.4, settleCtx);
+          else if (shotDistYds >= 255) commentate('bomb', 0.8, settleCtx);
         }
 
         aimAtPin();
@@ -4727,7 +4986,7 @@
 
       galleryCheerUntil = performance.now() * 0.001 + 3.2;
       showCallout(term, `HOLE ${rPos + 1} COMPLETE IN ${finalStrokes}`);
-      commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup');
+      commentate(finalStrokes === 1 ? 'ace' : diff <= -2 ? 'eagle' : diff === -1 ? 'birdie' : diff === 0 ? 'par' : diff === 1 ? 'bogey' : 'blowup', 1, { strokes: finalStrokes });
       state.phase = 'HOLE_OUT';
       updateHUD();
       const isLastHole = rPos >= state.activeHoleIndices.length - 1;
@@ -5489,8 +5748,11 @@
       openScorecardModal(false);
     });
 
-    document.getElementById('btn-announcer').addEventListener('click', e => { e.currentTarget.blur(); toggleAnnouncer(); });
-    if (!announcerOn) document.getElementById('btn-announcer').textContent = '🎙 Off';
+    document.getElementById('btn-announcer').addEventListener('click', e => {
+      e.currentTarget.blur();
+      toggleAnnouncer(e.shiftKey);
+    });
+    syncAnnouncerButton();
     document.getElementById('btn-pro').addEventListener('click', e => { e.currentTarget.blur(); toggleProMode(); });
     window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat) toggleProMode(); });
     showProButton();
@@ -5660,6 +5922,7 @@
         }
       }
 
+      flushBroadcastQueue();
       document.body.dataset.phase = state.phase;
       updateAimPreview();
       updateCamera(dt);
