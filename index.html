@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=r" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>TURBO TURF: ARCADE LINKS</title>
@@ -616,6 +616,8 @@
       #hud-elev { font-size: 8px; }
     }
 
+    .modal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;position:sticky;bottom:-18px;margin:0 -18px -18px;padding:10px 18px 14px;background:#0a1422;z-index:2}
+    @media (max-width:700px),(max-height:500px){.modal-actions{bottom:-12px;margin:0 -12px -12px;padding:8px 12px 10px}}
   </style>
 </head>
 <body>
@@ -776,7 +778,7 @@
         </thead>
         <tbody id="scorecard-body"></tbody>
       </table>
-      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <div class="modal-actions">
         <button class="primary-cta" id="modal-cta-btn">TEE OFF!</button>
         <button class="primary-cta" id="modal-resume-btn" style="display:none; background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%); border-color:#7dd3fc;">RESUME SAVED ROUND</button>
       </div>
@@ -3210,13 +3212,13 @@
             closestIdx = i;
           }
         }
+        let far = null; // farthest reachable waypoint
         for (let i = closestIdx; i < hole.spine.length - 1; i++) {
           const wp = hole.spine[i];
           const d = Math.hypot(wp.x - state.ballPos.x, wp.z - state.ballPos.z);
-          if (d >= 115 && d <= 275) {
-            return wp;
-          }
+          if (d >= 115 && d <= 275) far = wp;
         }
+        if (far) return far;
       }
       return hole.pin;
     }
@@ -3286,7 +3288,8 @@
         const distDiff = gone < targetDist * 0.95 ? (targetDist - gone) * 1.6 : (gone - targetDist);
         const stepPenalty = Math.abs(pos - basePos) * 14;
         const hazardPenalty = r.penalty ? 450 : 0;
-        const score = hazardPenalty + distDiff + stepPenalty;
+        const sandPenalty = getTerrainData(r.end.x, r.end.z, state.holeIndex).surface === 'SAND' ? 60 : 0;
+        const score = hazardPenalty + sandPenalty + distDiff + stepPenalty;
 
         if (score < bestScore) {
           bestScore = score;
@@ -3299,8 +3302,9 @@
 
     function aimAtPin() {
       const hole = COURSES[state.holeIndex];
-      const dx = hole.pin.x - state.ballPos.x;
-      const dz = hole.pin.z - state.ballPos.z;
+      const target = getTargetAimPoint(hole, Math.hypot(hole.pin.x - state.ballPos.x, hole.pin.z - state.ballPos.z));
+      const dx = target.x - state.ballPos.x;
+      const dz = target.z - state.ballPos.z;
       state.aimYaw = Math.atan2(-dx, -dz);
       state.cameraOrbitYaw = 0;
     }
@@ -3685,7 +3689,7 @@
 
       const totalPowerRatio = Math.max(0.08, Math.min(1.12, basePowerRatio + speedDelta));
       const displayPowerPct = Math.round(totalPowerRatio * 100);
-      const isOverpower = displayPowerPct > 100;
+      const isOverpower = Math.round(basePowerRatio * 100) > 100; // backswing only; tempo never penalizes
       const errMult = isOverpower ? CONFIG.SWING.OVERPOWER_ERR_MULT : 1.0;
 
       // 4. Accuracy: Horizontal offset at impact sets initial push/pull azimuth
@@ -3723,7 +3727,7 @@
         label = 'PERFECT SHOT!';
         sfx.playPerfectChime();
       } else if (isOverpower) {
-        label = Math.abs(sidespin) > 0.12 ? (sidespin > 0 ? 'POWER SLICE!' : 'POWER HOOK!') : 'OVERPOWER 110%!';
+        label = Math.abs(sidespin) > 0.12 ? (sidespin > 0 ? 'POWER SLICE!' : 'POWER HOOK!') : `OVERPOWER ${displayPowerPct}%!`;
       } else if (Math.abs(sidespin) > 0.10) {
         label = sidespin > 0 ? 'SLICE!' : 'HOOK!';
       } else if (Math.abs(effectiveOffsetX) > 12) {
@@ -3766,7 +3770,7 @@
       state.slow = 0;
       state.ballVel.copy(launchVelocity(club, state.aimYaw + launchAzimuthError, totalPowerRatio, state.lie));
 
-      state.ballSpin.backspin = shotBackspin(club, state.lie) * totalPowerRatio;
+      state.ballSpin.backspin = shotBackspin(club, state.lie) * Math.min(1, totalPowerRatio);
       state.shotLie = state.lie;
       state.landed = false;
       state.ballSpin.sidespin = club.isPutter ? 0 : (sidespin + shotSidespin(state.lie)) * totalPowerRatio;
@@ -3818,7 +3822,7 @@
       const h = club.isPutter ? 0 : shotSel.height;
       const lieFx = getLiePhysics(club, yaw, lie);
       const loft = THREE.MathUtils.degToRad(Math.min(56, club.loftDeg * [1, 0.7, 1.35][h]) + lieFx.loft);
-      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : Math.pow(power, 0.94)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h] * lieFx.power;
+      const v = club.launchSpeed * (club.isPutter ? power * (FLAT ? 1 : puttRange() / 35) : (power <= 1 ? Math.pow(power, 0.94) : 1 + ((club.overBoost || 1) - 1) * (power - 1) / 0.1)) * CONFIG.SURFACES[lie].powerMult * [1, 1.05, 0.93][h] * lieFx.power;
       const launchYaw = yaw + lieFx.yaw;
       return new THREE.Vector3(-Math.sin(launchYaw) * v * Math.cos(loft), v * Math.sin(loft), -Math.cos(launchYaw) * v * Math.cos(loft));
     }
@@ -3855,7 +3859,7 @@
 
     // Tune each club so a full, windless shot on flat ground travels its labelled distance
     function calibrateClubs() {
-      const cacheKey = 'turboTurfClubCal_v5_realism';
+      const cacheKey = 'turboTurfClubCal_v6_bounce';
       try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
         if (Array.isArray(cached) && cached.length === CONFIG.CLUBS.length && cached.every(v => typeof v === 'number' && v > 0)) {
@@ -3890,6 +3894,39 @@
       try { localStorage.setItem(cacheKey, JSON.stringify(CONFIG.CLUBS.map(c => c.launchSpeed))); } catch {}
     }
 
+    // Find the launch-speed multiplier that gives +7% distance at 110% power
+    function calibrateOverpower() {
+      const trees = activeTrees, wind = state.windSpeed, keepShot = shotSel;
+      activeTrees = [];
+      state.windSpeed = 0;
+      shotSel = { shape: 0, height: 0, spin: 0 };
+      FLAT = 'FAIRWAY';
+      state.lie = FLAT;
+      CONFIG.CLUBS.forEach((club, i) => {
+        if (club.isPutter) return;
+        const base = club.launchSpeed;
+        const dist = mult => {
+          club.launchSpeed = base * mult;
+          state.ballPos.set(0, CONFIG.WORLD.BALL_RADIUS, 0);
+          const e = simulateShot(i, 0).end;
+          return Math.hypot(e.x, e.z);
+        };
+        const goal = dist(1) * 1.07;
+        let lo = 1, hi = 1.6;
+        for (let k = 0; k < 14; k++) {
+          const mid = (lo + hi) / 2;
+          if (dist(mid) > goal) hi = mid; else lo = mid;
+        }
+        club.launchSpeed = base;
+        club.overBoost = (lo + hi) / 2;
+      });
+      FLAT = null;
+      state.lie = 'TEE';
+      state.windSpeed = wind;
+      activeTrees = trees;
+      shotSel = keepShot;
+    }
+
     function stepBallPhysics(dt) {
       const holeIdx = state.holeIndex;
       const hole = COURSES[holeIdx];
@@ -3903,7 +3940,8 @@
       const td = getTerrainData(pos.x, pos.z, holeIdx);
       const groundY = td.height + CONFIG.WORLD.BALL_RADIUS;
       const heightAboveGround = pos.y - groundY;
-      const isGrounded = heightAboveGround <= 0.045 && vel.y <= 1.2;
+      const isGrounded = heightAboveGround <= 0.045 && vel.y <= 1.2 &&
+        vel.dot(getTerrainNormal(pos.x, pos.z, holeIdx, tmpNormal)) > -1.8; // real impacts must bounce
 
       // Wind vector in world space
       tmpWindVec.set(
@@ -5162,6 +5200,7 @@
     state.ballPos.copy(ballMesh.position);
     golfer.applyAppearance(state.gender);
     calibrateClubs();
+    calibrateOverpower();
     openScorecardModal(false);
 
     lastFrameTime = performance.now();
