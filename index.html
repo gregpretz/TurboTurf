@@ -7622,7 +7622,7 @@
       const cap = document.getElementById('announcer-caption');
       if (cap && broadcastCfg.captionsEnabled) {
         const label = `${broadcastCfg.tone.replace('_', ' ')} · ${speaker === 'COLOR' ? 'COLOR ANALYST' : 'PLAY-BY-PLAY'}`;
-        cap.innerHTML = `<span class="broadcast-tag">TURBO TURF · ${label}</span>`;
+        cap.innerHTML = `<span class="broadcast-tag">${label}</span>`;
         const message = document.createElement('span');
         message.textContent = line;
         cap.appendChild(message);
