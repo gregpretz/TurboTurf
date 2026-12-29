@@ -443,7 +443,7 @@
       #club-panel .club-header span:first-child{display:none}
       #club-carry-label{font-size:13px}
       .club-step-btn{width:56px;height:48px;flex:none;font-size:18px}
-      #swipe-hint{display:block;position:fixed;left:0;right:0;top:60%;bottom:calc(80px + env(safe-area-inset-bottom));border-top:1px dashed rgba(255,255,255,.45);padding-top:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
+      #swipe-hint{display:block;position:fixed;left:0;right:0;top:20%;bottom:calc(80px + env(safe-area-inset-bottom));border-top:1px dashed rgba(255,255,255,.45);padding-top:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
       #swing-panel{left:calc(4px + env(safe-area-inset-left));right:auto;bottom:calc(86px + env(safe-area-inset-bottom));width:140px;padding:5px;pointer-events:none}
       #swing-canvas{width:128px;height:148px}
       #swing-readout{font-size:13px}
@@ -666,7 +666,8 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
-      <button class="arcade-btn" id="btn-announcer" title="Mute / Unmute Audio (M)">🎙 Announcer</button>
+      <button class="arcade-btn" id="btn-announcer" title="Announcer on / off">🎙 Announcer</button>
+      <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
       <button class="arcade-btn warn" id="btn-restart" title="Restart from Course Selection">Restart</button>
       </div>
@@ -3603,7 +3604,7 @@
 
     const swingScale = () => 230 / Math.max(110, Math.min(230, window.innerHeight * 0.28));
     let swingK = 1, swingKx = 1, swingPointer = null, aimDrag = null, lastGuide = -1, buzzed = false;
-    const SWING_ZONE = 0.6;
+    const SWING_ZONE = 0.2;
     const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 
     function resetSwingMeterUI() {
@@ -3685,7 +3686,7 @@
       swingReadout.textContent = `POWER: ${rawPct}%`;
       if (rawPct >= 100 && !buzzed) { buzzed = true; buzz(15); }
       // Live roll estimate for putts
-      if (CONFIG.CLUBS[state.clubIndex].isPutter && rawPct > 0 && Math.abs(rawPct - lastGuide) >= 2) {
+      if (!proMode && CONFIG.CLUBS[state.clubIndex].isPutter && rawPct > 0 && Math.abs(rawPct - lastGuide) >= 2) {
         lastGuide = rawPct;
         const end = simulateShot(state.clubIndex, state.aimYaw, rawPct / 100).end;
         swingInstruction.textContent = `≈ ${Math.round(Math.hypot(end.x - state.ballPos.x, end.z - state.ballPos.z) * 3)} FT`;
@@ -4412,10 +4413,22 @@
      * =========================================================================
      */
     let aimKey = '';
+    let proMode = false, ringWanted = true;
+    try { proMode = localStorage.getItem('turboTurfPro') === 'on'; } catch {}
+    function showProButton() {
+      document.getElementById('btn-pro').textContent = proMode ? '🏆 Pro: On' : '🏆 Pro: Off';
+    }
+    function toggleProMode() {
+      proMode = !proMode;
+      try { localStorage.setItem('turboTurfPro', proMode ? 'on' : 'off'); } catch {}
+      showProButton();
+      showCallout(proMode ? 'PRO MODE' : 'PRO MODE OFF', proMode ? 'NO RING OR PUTT DISTANCE' : 'ASSISTS BACK ON');
+    }
+
     function updateAimPreview() {
       const showAim = (state.phase === 'AIMING' || state.phase === 'SWINGING');
       aimArcLine.visible = showAim;
-      targetRingMesh.visible = showAim;
+      targetRingMesh.visible = showAim && ringWanted && !proMode;
       if (!showAim) {
         aimKey = '';
         return;
@@ -4431,18 +4444,44 @@
       if (key === aimKey) return;
       aimKey = key;
       const shot = simulateShot(state.clubIndex, state.aimYaw);
+      // Putting: end the line and ring just short of the cup
+      const putting = isPutting();
+      let path = shot.path, end = shot.end, showRing = true;
+      if (putting) {
+        const pin = COURSES[state.holeIndex].pin, from = path[0];
+        const toPin = Math.hypot(pin.x - from.x, pin.z - from.z);
+        const limit = Math.max(toPin - 1.12, Math.min(toPin * 0.8, 0.6));
+        const reach = p => Math.hypot(p.x - from.x, p.z - from.z);
+        const cut = path.findIndex(p => reach(p) >= limit);
+        if (cut > 0) {
+          const a = path[cut - 1], b = path[cut];
+          end = a.clone().lerp(b, (limit - reach(a)) / Math.max(0.001, reach(b) - reach(a)));
+          path = path.slice(0, cut).concat(end);
+        }
+        showRing = toPin > 1.6; // tap-ins need no ring
+      }
+      ringWanted = showRing;
+      targetRingMesh.visible = showRing && !proMode;
+      aimArcMat.dashSize = putting ? 0.45 : 1.6;
+      aimArcMat.gapSize = putting ? 0.25 : 1.1;
       const attr = aimArcGeo.attributes.position;
-      const maxIdx = Math.max(0, shot.path.length - 1);
+      const maxIdx = Math.max(0, path.length - 1);
       for (let i = 0; i < aimArcPointsCount; i++) {
-        const pt = shot.path[Math.round(i / (aimArcPointsCount - 1) * maxIdx)];
+        // interpolate so short putt lines stay smooth
+        const f = i / (aimArcPointsCount - 1) * maxIdx, k = Math.floor(f);
+        const pt = path[k].clone().lerp(path[Math.min(maxIdx, k + 1)], f - k);
         const groundY = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(pt.x, pt.z, state.holeIndex).height);
         attr.setXYZ(i, pt.x, Math.max(pt.y, groundY + 0.08), pt.z);
       }
       attr.needsUpdate = true;
       aimArcGeo.computeBoundingSphere();
       aimArcLine.computeLineDistances();
-      const y = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(shot.end.x, shot.end.z, state.holeIndex).height);
-      targetRingMesh.position.set(shot.end.x, y + 0.14, shot.end.z);
+      const y = Math.max(CONFIG.WORLD.WATER_LEVEL, getTerrainData(end.x, end.z, state.holeIndex).height);
+      targetRingMesh.position.set(end.x, y + (putting ? 0.06 : 0.14), end.z);
+      // Smaller ring on the green, tilted to lie on the slope
+      targetRingMesh.scale.setScalar(putting ? 0.35 : 1);
+      targetRingMesh.quaternion.identity();
+      if (putting) targetRingMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), getTerrainNormal(end.x, end.z, state.holeIndex, new THREE.Vector3()));
       targetRingMat.color.setHex(shot.penalty ? 0xff3b30 : 0xfacc15);
     }
 
@@ -5114,6 +5153,9 @@
 
     document.getElementById('btn-announcer').addEventListener('click', e => { e.currentTarget.blur(); toggleAnnouncer(); });
     if (!announcerOn) document.getElementById('btn-announcer').textContent = '🎙 Off';
+    document.getElementById('btn-pro').addEventListener('click', e => { e.currentTarget.blur(); toggleProMode(); });
+    window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat) toggleProMode(); });
+    showProButton();
     document.getElementById('btn-mulligan').addEventListener('click', e => { e.currentTarget.blur(); useMulligan(); });
     document.getElementById('btn-practice').addEventListener('click', e => { e.target.blur(); togglePractice(); });
 
