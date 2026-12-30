@@ -419,7 +419,7 @@
     body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     .modal-card{touch-action:pan-y}
     .aim-btn{display:none;touch-action:none}
-    #btn-menu,#swipe-hint,#btn-top{display:none}
+    #btn-menu,#t,#btn-top{display:none}
     #hud-menu{display:contents}
     @media (pointer:coarse),(max-width:800px),(max-height:500px){
       #top-hud{top:calc(4px + env(safe-area-inset-top));left:calc(4px + env(safe-area-inset-left));right:calc(4px + env(safe-area-inset-right));display:flex;flex-direction:column;align-items:stretch;gap:4px}
@@ -646,6 +646,7 @@
     .modal-card.is-scorecard #tee-setup-wrap,.modal-card.is-scorecard #mode-bar,.modal-card.is-scorecard #game-settings{display:none}
     @media(max-width:700px){.settings-content{grid-template-columns:1fr}.game-title{font-size:clamp(27px,7vw,42px)}.lobby-section{padding:9px}}
 
+    .chat-select{cursor:pointer;font-family:inherit}.chat-select option{background:#173024;color:#fff}
     .commentator-select option { background: #173024; color: #fff; }
   
     /* Minimap on the left; on phones the whole top bar is one row */
@@ -716,6 +717,7 @@
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
       <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta</option><option value="IRISH_DAVE">🎙 Irish Dave</option><option value="TIN_CUP">🎙 Tin Cup</option><option value="PLAYGROUND">🎙 Playground</option><option value="OFF">🎙 Off</option></select>
+      <select class="arcade-btn chat-select" id="hud-chat" aria-label="Chat Factor" title="Chat Factor"><option value="1">💬 1 — Asleep At the Wheel</option><option value="2">💬 2 — Just Checking In</option><option value="3">💬 3 — Conversationalist</option><option value="4">💬 4 — Filling the Airwaves</option><option value="5">💬 5 — Chatty Cathy</option></select>
       <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
@@ -7584,6 +7586,7 @@ stopMenuMusic() {
     function syncAnnouncerButton() {
       const value = broadcastCfg.enabled ? (BROADCAST_TONES.includes(broadcastCfg.tone) ? broadcastCfg.tone : 'AUGUSTA') : 'OFF';
       document.querySelectorAll('.commentator-select').forEach(sel => { sel.value = value; });
+      document.getElementById('hud-chat').value = String(broadcastCfg.chat || 4);
       const voiceBtn = document.getElementById('btn-announcer-voice');
       if (voiceBtn) {
         voiceBtn.textContent = broadcastCfg.voiceFallback ? '🔊 Voice On' : '🔇 Voice Off';
@@ -9690,6 +9693,15 @@ stopMenuMusic() {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') closeInGameSettings();
     }, true);
+    const hudChat = document.getElementById('hud-chat');
+    hudChat.addEventListener('click', e => e.stopPropagation()); // keep the menu open while choosing
+    hudChat.addEventListener('change', () => {
+      broadcastCfg.chat = Number(hudChat.value);
+      saveBroadcastCfg();
+      showCallout('CHAT FACTOR', hudChat.options[hudChat.selectedIndex].text.replace('💬 ', ''));
+      hudChat.blur();
+      topHud.classList.remove('menu-open');
+    });
     document.getElementById('hud-menu').addEventListener('click', () => topHud.classList.remove('menu-open'));
     try { setView(Number(localStorage.getItem('turboTurfView'))); } catch {}
 
