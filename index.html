@@ -633,6 +633,11 @@
     .settings-group h3{font:900 11px 'Chakra Petch',sans-serif;letter-spacing:.12em;color:#6ee7f9;margin:0 0 10px;text-transform:uppercase}
     .setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-size:12px;color:#dbeafe}
     .setting-row select,.setting-row input[type=range]{max-width:145px;width:48%;accent-color:#c6f36b}.setting-row select{background:#10251d;color:#f8fafc;border:1px solid #52745c;border-radius:7px;padding:6px;font:700 11px 'Chakra Petch',sans-serif}.setting-row output{color:#c6f36b;font-weight:900;min-width:30px;text-align:right}
+    #ingame-settings{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(3,10,16,.72);padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
+    #ingame-settings[hidden]{display:none}
+    #ingame-settings .settings-panel{max-width:760px;margin:0 auto;background:#07131f}
+    #ingame-settings summary,#ingame-settings #settings-reset,#ingame-settings .setting-row:has(#settings-gender),#ingame-settings .setting-row:has(#settings-hand),#ingame-settings .settings-group:first-child>p{display:none}
+    #ingame-settings .settings-content{padding-top:14px}
     .settings-actions{display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1}.settings-mini-btn{border:1px solid #779985;background:#173024;color:#e5f5e8;border-radius:8px;padding:7px 11px;font:800 10px 'Chakra Petch',sans-serif;cursor:pointer}.settings-summary{font-size:11px;color:#9fb8a6;margin:4px 0 0}
     .modal-card.is-scorecard #tee-setup-wrap,.modal-card.is-scorecard #mode-bar,.modal-card.is-scorecard #game-settings{display:none}
     @media(max-width:700px){.settings-content{grid-template-columns:1fr}.game-title{font-size:clamp(27px,7vw,42px)}.lobby-section{padding:9px}}
@@ -688,6 +693,7 @@
       <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
       <button class="arcade-btn" id="btn-gfx" title="Graphics quality"></button>
+      <button class="arcade-btn" id="btn-settings" title="Game settings">⚙ Settings</button>
       <button class="arcade-btn warn" id="btn-restart" title="Restart from Course Selection">Restart</button>
       </div>
     </div>
@@ -753,6 +759,9 @@
     <div id="callout-main">GREAT SHOT!</div>
     <div id="callout-sub">258 YARDS • DEAD CENTER</div>
   </div>
+
+  <!-- In-round settings: borrows the lobby's settings panel so both stay in step -->
+  <div id="ingame-settings" role="dialog" aria-label="Game settings" hidden></div>
 
   <!-- Title / Scorecard Modal -->
   <div id="modal-overlay">
@@ -9627,6 +9636,33 @@ stopMenuMusic() {
     });
     document.getElementById('btn-view').addEventListener('click', e => { e.target.blur(); setView((state.view + 1) % VIEWS.length); });
     document.getElementById('btn-menu').addEventListener('click', () => topHud.classList.toggle('menu-open'));
+    // In-round settings. Golfer and handedness are lobby-only, as is Reset (it would change both).
+    const igs = document.getElementById('ingame-settings');
+    const panel = document.getElementById('game-settings');
+    const home = { parent: panel.parentNode, next: panel.nextSibling };
+    function closeInGameSettings() {
+      if (igs.hidden) return;
+      igs.hidden = true;
+      panel.open = false;
+      home.parent.insertBefore(panel, home.next);
+    }
+    document.getElementById('btn-settings').addEventListener('click', e => {
+      e.currentTarget.blur();
+      state.overview = false;
+      syncSettingsControls();
+      igs.appendChild(panel);
+      panel.open = true;
+      igs.hidden = false;
+    });
+    document.getElementById('settings-done').addEventListener('click', closeInGameSettings);
+    igs.addEventListener('pointerdown', e => e.stopPropagation()); // no swinging or aiming through the panel
+    igs.addEventListener('click', e => { if (e.target === igs) closeInGameSettings(); });
+    // Keep game hotkeys quiet while the panel is open
+    window.addEventListener('keydown', e => {
+      if (igs.hidden) return;
+      e.stopImmediatePropagation();
+      if (e.code === 'Escape') closeInGameSettings();
+    }, true);
     document.getElementById('hud-menu').addEventListener('click', () => topHud.classList.remove('menu-open'));
     try { setView(Number(localStorage.getItem('turboTurfView'))); } catch {}
 
