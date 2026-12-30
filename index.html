@@ -224,6 +224,11 @@
       color: #facc15;
       text-align: center;
     }
+    #club-distances{display:flex;justify-content:center;flex-wrap:wrap;column-gap:10px;margin-top:3px;font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap}
+    #club-title{display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;white-space:nowrap}
+    #club-carry-label{color:#facc15;font-size:13px;font-weight:800}
+    #club-carry-label::before{content:" · ";white-space:pre}
+    #club-panel #hud-elev{text-align:center;font-size:11px;font-weight:700;color:#bae6fd}
     #club-stats {
       font-size: 12px;
       color: #bae6fd;
@@ -441,7 +446,6 @@
       #club-name{font-size:18px}
       #club-panel .club-header{display:flex;justify-content:center;margin:0 0 3px}
       #club-panel .club-header span:first-child{display:none}
-      #club-carry-label{font-size:13px}
       .club-step-btn{width:56px;height:48px;flex:none;font-size:18px}
       #swipe-hint{display:block;position:fixed;left:0;right:0;top:55%;bottom:calc(80px + env(safe-area-inset-bottom));border-top:1px dashed rgba(255,255,255,.45);padding-top:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
       #swing-panel{left:calc(4px + env(safe-area-inset-left));right:auto;bottom:calc(86px + env(safe-area-inset-bottom));width:140px;padding:5px;pointer-events:none}
@@ -664,11 +668,6 @@
         <span class="stat-value emerald" id="hud-stroke">1</span>
       </div>
       <div class="glass-panel stat-pill">
-        <span class="stat-label">To Pin</span>
-        <span class="stat-value" id="hud-dist">365 YD</span>
-        <span id="hud-elev">LEVEL</span>
-      </div>
-      <div class="glass-panel stat-pill">
         <span class="stat-label">Lie</span>
         <span class="lie-badge lie-TEE" id="hud-lie">TEE</span>
       </div>
@@ -715,10 +714,6 @@
 
   <!-- Bottom Left Club & Controls -->
   <div class="glass-panel gold-border" id="club-panel">
-    <div class="club-header">
-      <span class="stat-label">Active Club</span>
-      <span class="stat-label" id="club-carry-label" style="color:#facc15;">MAX 260 YD</span>
-    </div>
     <div id="shot-row">
         <button class="shot-btn" id="shot-shape" title="Shot shape (Q)"></button>
         <button class="shot-btn" id="shot-height" title="Trajectory (E)"></button>
@@ -727,7 +722,12 @@
       <div class="club-controls">
       <button class="club-step-btn" id="btn-club-prev">▼</button>
       <div>
-        <div id="club-name" class="arcade-font">DRIVER</div>
+        <div id="club-title">
+          <span id="club-name" class="arcade-font">DRIVER</span>
+          <span id="club-carry-label">MAX 260 YD</span>
+        </div>
+        <div id="club-distances"><span>PIN <span id="hud-dist">365 YD</span></span></div>
+        <div id="hud-elev">LEVEL</div>
         <div id="club-stats">Loft 10.5° • High Roll</div>
       </div>
       <button class="club-step-btn" id="btn-club-next">▲</button>
