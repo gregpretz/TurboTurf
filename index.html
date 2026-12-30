@@ -7956,6 +7956,7 @@ stopMenuMusic() {
     window.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.isPrimary) return; // Left mouse button or first finger only
       if (state.phase === 'FLYOVER' && !e.target.closest('button')) { state.phase = 'AIMING'; return; }
+      if (state.overview && !e.target.closest('button')) { state.overview = false; return; } // close without swinging
       if (state.phase !== 'AIMING') return;
       if (e.target.closest('button') || e.target.closest('#modal-overlay')) return;
 
@@ -8856,12 +8857,41 @@ stopMenuMusic() {
       try { localStorage.setItem('turboTurfView', state.view); } catch {}
     }
 
+    // Long-press view: pull back high enough to frame the ball and the whole yellow aim line
+    function frameAimLine(outPos, outLook) {
+      const attr = aimArcGeo.attributes.position, b = state.ballPos;
+      const pts = [b.clone()];
+      for (let i = 0; i < attr.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(attr, i));
+      const center = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+      const end = pts[pts.length - 1];
+      const yaw = Math.hypot(end.x - b.x, end.z - b.z) > 0.5 ? Math.atan2(b.x - end.x, b.z - end.z) : state.aimYaw;
+      const tilt = 55 * Math.PI / 180;
+      const back = new THREE.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
+      const fwd = back.clone().negate();
+      const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+      const up = new THREE.Vector3().crossVectors(right, fwd);
+      const tanV = Math.tan(camera.fov * Math.PI / 360), tanH = tanV * camera.aspect;
+      let dist = isPutting() ? 12 : 30;
+      const v = new THREE.Vector3();
+      for (const p of pts) {
+        v.subVectors(p, center);
+        // Margins leave room for the HUD at the top and bottom of the screen
+        dist = Math.max(dist, Math.abs(v.dot(right)) / (tanH * 0.8) - v.dot(fwd), Math.abs(v.dot(up)) / (tanV * 0.6) - v.dot(fwd));
+      }
+      outLook.copy(center);
+      outPos.copy(center).addScaledVector(back, dist);
+    }
+
     function updateCamera(dt) {
       const hole = COURSES[state.holeIndex];
       const desiredPos = new THREE.Vector3();
       const desiredLook = new THREE.Vector3();
 
-      if (state.phase === 'FLYOVER') {
+      if (state.phase !== 'AIMING') state.overview = false;
+
+      if (state.overview) {
+        frameAimLine(desiredPos, desiredLook);
+      } else if (state.phase === 'FLYOVER') {
         const u = (performance.now() - state.flyStart) / (state.flyMs || 5000);
         if (u >= 1) state.phase = 'AIMING';
         const path = state.flyPath || hole.spine;
@@ -9558,8 +9588,31 @@ stopMenuMusic() {
 
     const topHud = document.getElementById('top-hud');
     // 🗺: fly from the ball, along the rest of the hole, to the pin. Press again to skip.
-    document.getElementById('btn-top').addEventListener('click', e => {
+    // Tap = flyover. Hold = high view of the whole aim line (tap anywhere to close).
+    const flyBtn = document.getElementById('btn-top');
+    let holdTimer = null, heldLong = false;
+    const cancelHold = () => clearTimeout(holdTimer);
+    flyBtn.style.cssText += ';-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation';
+    flyBtn.title = 'Tap: flyover. Hold: see the whole aim line';
+    flyBtn.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      heldLong = false;
+      cancelHold();
+      holdTimer = setTimeout(() => {
+        if (state.phase !== 'AIMING' && state.phase !== 'FLYOVER') return;
+        heldLong = true;
+        state.phase = 'AIMING';
+        state.overview = true;
+        navigator.vibrate?.(20);
+        showCallout('AIM VIEW', 'TAP TO CLOSE');
+      }, 450);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => flyBtn.addEventListener(t, cancelHold));
+    flyBtn.addEventListener('contextmenu', e => e.preventDefault());
+    flyBtn.addEventListener('click', e => {
       e.currentTarget.blur();
+      if (heldLong) { heldLong = false; return; } // release after a hold is not a tap
+      if (state.overview) { state.overview = false; return; }
       if (state.phase === 'FLYOVER') { state.phase = 'AIMING'; return; }
       if (state.phase !== 'AIMING') return;
       const hole = COURSES[state.holeIndex], pin = hole.pin;
