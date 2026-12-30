@@ -419,7 +419,7 @@
     body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     .modal-card{touch-action:pan-y}
     .aim-btn{display:none;touch-action:none}
-    #btn-menu,#t,#btn-top{display:none}
+    #btn-menu,#swipe-hint,#btn-top{display:none}
     #hud-menu{display:contents}
     @media (pointer:coarse),(max-width:800px),(max-height:500px){
       #top-hud{top:calc(4px + env(safe-area-inset-top));left:calc(4px + env(safe-area-inset-left));right:calc(4px + env(safe-area-inset-right));display:flex;flex-direction:column;align-items:stretch;gap:4px}
@@ -642,6 +642,13 @@
     #ingame-settings .settings-panel{max-width:760px;margin:0 auto;background:#07131f}
     #ingame-settings summary,#ingame-settings #settings-reset,#ingame-settings .setting-row:has(#settings-gender),#ingame-settings .setting-row:has(#settings-hand),#ingame-settings .settings-group:first-child>p{display:none}
     #ingame-settings .settings-content{padding-top:14px}
+    #course-info-text{padding:0 14px;font-size:13px;line-height:1.5;color:#dbeafe}
+    #course-info-text strong{display:block;font-size:15px;color:#c6f36b}
+    /* Lobby preview: no Strokes or Score columns */
+    #course-info.preview tr:not(.total-row)>:nth-child(n+5),#course-info.preview tr.total-row>:nth-child(n+4){display:none}
+    /* During and after a round the scorecard shows as before */
+    #course-info:not(.preview){border:0;background:none;overflow:visible}
+    #course-info:not(.preview)>summary,#course-info:not(.preview)>#course-info-text{display:none}
     .settings-actions{display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1}.settings-mini-btn{border:1px solid #779985;background:#173024;color:#e5f5e8;border-radius:8px;padding:7px 11px;font:800 10px 'Chakra Petch',sans-serif;cursor:pointer}.settings-summary{font-size:11px;color:#9fb8a6;margin:4px 0 0}
     .modal-card.is-scorecard #tee-setup-wrap,.modal-card.is-scorecard #mode-bar,.modal-card.is-scorecard #game-settings{display:none}
     @media(max-width:700px){.settings-content{grid-template-columns:1fr}.game-title{font-size:clamp(27px,7vw,42px)}.lobby-section{padding:9px}}
@@ -838,6 +845,9 @@
         <button class="mode-pill active" id="mode-casual" type="button">Casual · 1 Mulligan</button>
         <button class="mode-pill" id="mode-tourney" type="button">Tournament · No Mulligans</button>
       </div>
+      <details class="settings-panel" id="course-info">
+      <summary><span>COURSE GUIDE</span></summary>
+      <div id="course-info-text"></div>
       <table class="score-table" id="scorecard-table">
         <thead>
           <tr>
@@ -851,6 +861,7 @@
         </thead>
         <tbody id="scorecard-body"></tbody>
       </table>
+      </details>
       <div class="modal-actions">
         <button class="primary-cta" id="modal-cta-btn">TEE OFF!</button>
         <button class="primary-cta" id="modal-resume-btn" style="display:none; background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%); border-color:#7dd3fc;">RESUME SAVED ROUND</button>
@@ -9446,6 +9457,16 @@ stopMenuMusic() {
         <td>${totalDiffStr}</td>
       `;
       tbody.appendChild(totalTr);
+
+      // Lobby: collapsible course guide. Otherwise: the full scorecard, always open.
+      const guide = document.getElementById('course-info');
+      const preview = isSetupScreen && !isRoundOver;
+      if (!preview) guide.open = true;
+      else if (!guide.classList.contains('preview')) guide.open = false;
+      guide.classList.toggle('preview', preview);
+      const pk = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
+      const totalYds = activeHoles.reduce((sum, c) => sum + yards(c), 0);
+      document.getElementById('course-info-text').innerHTML = `<strong>${pk.name}</strong>${activeHoles.length} holes · Par ${totalPar} · ${totalYds} yards<br>${pk.tag}`;
 
       const modeBar = document.getElementById('mode-bar');
       const resumeBtn = document.getElementById('modal-resume-btn');
