@@ -823,6 +823,7 @@
             <label class="setting-row"><span>Spoken voice</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Sound effects</span><select id="settings-sfx"><option value="on">On</option><option value="off">Off</option></select></label>
+            <label class="setting-row"><span>Course music</span><select id="settings-course-music"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Game audio</span><input id="settings-volume" type="range" min="0" max="100" value="80"><output id="settings-volume-value">80%</output></label>
             <label class="setting-row"><span>Commentary volume</span><input id="settings-voice-volume" type="range" min="0" max="100" value="96"><output id="settings-voice-volume-value">96%</output></label>
           </section>
@@ -1108,6 +1109,11 @@
         if (!this.ctx) this.init();
         if (!this.ctx || !this.musicGain) return;
         const mode = ['lobby', 'course', 'scorecard'].includes(scene) ? scene : 'lobby';
+        // Course music is independently controlled from Game Settings.
+        if (mode === 'course' && !lobbyPrefs.courseMusicEnabled) {
+          this.stopMenuMusic();
+          return;
+        }
         // Reopening or navigating within the same screen never restarts the tune.
         if (this.menuTimer && this.musicScene === mode) return;
         if (this.menuTimer) clearTimeout(this.menuTimer);
@@ -7650,17 +7656,17 @@
     }
 
     const PREFS_KEY = 'turboTurfLobbyPrefs_v1';
-    const lobbyPrefs = { volume: 80, voiceVolume: 96, gender: state.gender, hand: state.handedness, sfxMuted: false };
+    const lobbyPrefs = { volume: 80, voiceVolume: 96, gender: state.gender, hand: state.handedness, sfxMuted: false, courseMusicEnabled: true };
     function applyLobbyVolume(){ sfx.masterVolume=lobbyPrefs.volume/100; if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(sfx.muted?0:sfx.masterVolume,sfx.ctx.currentTime,.04); }
-    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-chat').value=String(broadcastCfg.chat);$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';}
+    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-chat').value=String(broadcastCfg.chat);$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-course-music').value=lobbyPrefs.courseMusicEnabled?'on':'off';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';}
     function saveLobbyPrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify(lobbyPrefs));}catch{} syncSettingsControls();}
-    function applySettingsFromControls(){const $=id=>document.getElementById(id);setCommentator($('settings-commentator').value);broadcastCfg.chat=Number($('settings-chat').value);broadcastCfg.voiceFallback=$('settings-voice').value==='on';broadcastCfg.captionsEnabled=$('settings-captions').value==='on';if(!broadcastCfg.captionsEnabled)document.getElementById('announcer-caption')?.classList.remove('show');saveBroadcastCfg();syncAnnouncerButton();const muted=$('settings-sfx').value==='off';if(sfx.muted!==muted){sfx.muted=muted;if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(muted?0:sfx.masterVolume,sfx.ctx.currentTime,.03);}lobbyPrefs.volume=Number($('settings-volume').value);lobbyPrefs.voiceVolume=Number($('settings-voice-volume').value);lobbyPrefs.gender=$('settings-gender').value;lobbyPrefs.hand=$('settings-hand').value;lobbyPrefs.sfxMuted=sfx.muted;applyLobbyVolume();const hi=$('settings-graphics').value==='high';if(HI!==hi){HI=hi;try{localStorage.setItem('turboTurfGfx',hi?'high':'low')}catch{}applyGraphics();buildCourseVisuals(state.holeIndex);linearizeColors();}const vi=VIEWS.indexOf($('settings-camera').value);if(vi>=0&&vi!==state.view)setView(vi);const g=$('settings-gender').value;if(g!==state.gender){state.gender=g;golfer.applyAppearance(g);}const h=$('settings-hand').value;if(h!==state.handedness){state.handedness=h;updateGolferCharacter(0);}const pm=$('settings-pro').value==='on';if(pm!==proMode)toggleProMode();saveLobbyPrefs();$('btn-mute').textContent=sfx.muted?'🔇 MUTED':'🔊 SFX';}
-    try{const saved=JSON.parse(localStorage.getItem(PREFS_KEY)||'null');if(saved){lobbyPrefs.volume=Math.max(0,Math.min(100,Number(saved.volume??80)));lobbyPrefs.voiceVolume=Math.max(0,Math.min(100,Number(saved.voiceVolume??96)));if(saved.gender)state.gender=saved.gender;if(saved.hand)state.handedness=saved.hand;if(saved.sfxMuted!==undefined)sfx.muted=!!saved.sfxMuted;}}catch{} applyLobbyVolume();
+    function applySettingsFromControls(){const $=id=>document.getElementById(id);setCommentator($('settings-commentator').value);broadcastCfg.chat=Number($('settings-chat').value);broadcastCfg.voiceFallback=$('settings-voice').value==='on';broadcastCfg.captionsEnabled=$('settings-captions').value==='on';if(!broadcastCfg.captionsEnabled)document.getElementById('announcer-caption')?.classList.remove('show');saveBroadcastCfg();syncAnnouncerButton();const muted=$('settings-sfx').value==='off';if(sfx.muted!==muted){sfx.muted=muted;if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(muted?0:sfx.masterVolume,sfx.ctx.currentTime,.03);}lobbyPrefs.volume=Number($('settings-volume').value);lobbyPrefs.voiceVolume=Number($('settings-voice-volume').value);lobbyPrefs.gender=$('settings-gender').value;lobbyPrefs.hand=$('settings-hand').value;lobbyPrefs.sfxMuted=sfx.muted;lobbyPrefs.courseMusicEnabled=$('settings-course-music').value==='on';if(!lobbyPrefs.courseMusicEnabled&&sfx.musicScene==='course'){sfx.stopMenuMusic();}else if(lobbyPrefs.courseMusicEnabled&&sfx.musicScene!=='course'&&document.getElementById('modal-overlay').classList.contains('hidden')&&state.phase!=='TITLE'){sfx.startMenuMusic('course');}applyLobbyVolume();const hi=$('settings-graphics').value==='high';if(HI!==hi){HI=hi;try{localStorage.setItem('turboTurfGfx',hi?'high':'low')}catch{}applyGraphics();buildCourseVisuals(state.holeIndex);linearizeColors();}const vi=VIEWS.indexOf($('settings-camera').value);if(vi>=0&&vi!==state.view)setView(vi);const g=$('settings-gender').value;if(g!==state.gender){state.gender=g;golfer.applyAppearance(g);}const h=$('settings-hand').value;if(h!==state.handedness){state.handedness=h;updateGolferCharacter(0);}const pm=$('settings-pro').value==='on';if(pm!==proMode)toggleProMode();saveLobbyPrefs();$('btn-mute').textContent=sfx.muted?'🔇 MUTED':'🔊 SFX';}
+    try{const saved=JSON.parse(localStorage.getItem(PREFS_KEY)||'null');if(saved){lobbyPrefs.volume=Math.max(0,Math.min(100,Number(saved.volume??80)));lobbyPrefs.voiceVolume=Math.max(0,Math.min(100,Number(saved.voiceVolume??96)));if(saved.gender)state.gender=saved.gender;if(saved.hand)state.handedness=saved.hand;if(saved.sfxMuted!==undefined)sfx.muted=!!saved.sfxMuted;if(saved.courseMusicEnabled!==undefined)lobbyPrefs.courseMusicEnabled=!!saved.courseMusicEnabled;}}catch{} applyLobbyVolume();
     document.getElementById('settings-volume').addEventListener('input',e=>{lobbyPrefs.volume=Number(e.target.value);applyLobbyVolume();document.getElementById('settings-volume-value').textContent=e.target.value+'%';saveLobbyPrefs();});
     document.getElementById('settings-voice-volume').addEventListener('input',e=>{lobbyPrefs.voiceVolume=Number(e.target.value);document.getElementById('settings-voice-volume-value').textContent=e.target.value+'%';saveLobbyPrefs();});
-    ['settings-commentator','settings-chat','settings-voice','settings-captions','settings-sfx','settings-graphics','settings-camera','settings-pro','settings-gender','settings-hand'].forEach(id=>document.getElementById(id).addEventListener('change',applySettingsFromControls));
+    ['settings-commentator','settings-chat','settings-voice','settings-captions','settings-sfx','settings-course-music','settings-graphics','settings-camera','settings-pro','settings-gender','settings-hand'].forEach(id=>document.getElementById(id).addEventListener('change',applySettingsFromControls));
     document.getElementById('settings-done').addEventListener('click',()=>{applySettingsFromControls();document.getElementById('game-settings').open=false;});
-    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',chat:'4',voice:'on',captions:'on',sfx:'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
+    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',chat:'4',voice:'on',captions:'on',sfx:'on','course-music':'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
     document.getElementById('game-settings').addEventListener('toggle',()=>{if(document.getElementById('game-settings').open)syncSettingsControls();});
 
     function duckAmbience(factor = 0.3, holdMs = 2400) {
@@ -7786,26 +7792,7 @@
       return english.find(v => /natural|neural|premium|enhanced/i.test(v.name)) || english[0] || voices[0] || null;
     }
 
-    // Commentary is written for a male golfer; reword it when a female golfer is selected.
-    // First names are never changed.
-    function genderLine(line) {
-      if (state.gender !== 'FEMALE') return line;
-      // About a bystander, not the golfer.
-      if (/that guy[’']s house/i.test(line)) return line;
-      const matchCase = (from, to) => from.length > 1 && from === from.toUpperCase() ? to.toUpperCase()
-        : from[0] === from[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to;
-      const words = { he: 'she', him: 'her', his: 'her', himself: 'herself', man: 'woman', guy: 'gal', lad: 'lass' };
-      return line
-        .replace(/, man!/gi, '!')
-        .replace(/\bgentleman([’'])s\b/gi, (m, q) => matchCase(m[0], 'l') + 'ady' + q + 's')
-        .replace(/\btestosterone\b/gi, 'adrenaline')
-        // The lookaheads skip the caddie ("that man has seen things") and the gator.
-        .replace(/\b(he|him|his|himself|man|guy|lad)\b(?! has seen things| a brand-new chew toy)/gi,
-          word => matchCase(word, words[word.toLowerCase()]));
-    }
-
     function speakLine(speaker, line, item = {}) {
-      line = genderLine(line);
       const cap = document.getElementById('announcer-caption');
       if (cap && broadcastCfg.captionsEnabled) {
         const label = `${broadcastCfg.tone.replace('_', ' ')} · ${speaker === 'COLOR' ? 'COLOR ANALYST' : 'PLAY-BY-PLAY'}`;
