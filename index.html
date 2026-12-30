@@ -773,6 +773,7 @@
           </section>
           <section class="settings-group"><h3>Audio & Commentary</h3>
             <label class="setting-row"><span>Commentator</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta</option><option value="IRISH_DAVE">Irish Dave</option><option value="TIN_CUP">Tin Cup</option><option value="PLAYGROUND">Playground</option><option value="OFF">Off</option></select></label>
+            <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2">2 — Just Checking In</option><option value="3">3 — Conversationalist</option><option value="4" selected>4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
             <label class="setting-row"><span>Spoken voice</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Sound effects</span><select id="settings-sfx"><option value="on">On</option><option value="off">Off</option></select></label>
@@ -1026,29 +1027,87 @@
         }, 5500 + Math.random() * 8500);
       }
 
-      startMenuMusic() {
-        if (!this.ctx) return;
-        if (this.menuTimer) return;
-        const progressions = [
-          [261.63, 329.63, 392.00, 493.88],
-          [220.00, 261.63, 329.63, 440.00],
-          [174.61, 220.00, 261.63, 349.23],
-          [196.00, 246.94, 293.66, 392.00]
-        ];
-        let chord = 0;
-        const playPhrase = () => {
-          const notes = progressions[chord++ % progressions.length];
-          notes.forEach((note, i) => this.playTone(note, note, 1.1, 'sine', 0.022, i * 0.24));
-          this.playTone(notes[0] / 2, notes[0] / 2, 1.7, 'triangle', 0.014);
-        };
-        playPhrase();
-        this.menuTimer = setInterval(playPhrase, 3900);
-      }
+      
+startMenuMusic() {
+  if (!this.ctx) return;
+  if (this.menuTimer) return;
 
-      stopMenuMusic() {
-        if (this.menuTimer) clearInterval(this.menuTimer);
-        this.menuTimer = null;
-      }
+  // Premium golf club / arcade lounge soundtrack
+  const progressions = [
+    // Cmaj7 - Am7 - Dm9 - G13
+    [261.63, 329.63, 392.00, 493.88],
+    [220.00, 261.63, 329.63, 392.00],
+    [146.83, 174.61, 220.00, 261.63],
+    [196.00, 246.94, 293.66, 349.23],
+
+    // Fmaj7 - Em7 - Am9 - Gmaj7
+    [174.61, 220.00, 261.63, 329.63],
+    [164.81, 196.00, 246.94, 293.66],
+    [220.00, 261.63, 329.63, 392.00],
+    [196.00, 246.94, 293.66, 392.00]
+  ];
+
+  let chord = 0;
+
+  const playPhrase = () => {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const notes = progressions[chord++ % progressions.length];
+
+    // Soft jazz piano / lounge chord
+    notes.forEach((note, i) => {
+      this.playTone(
+        note,
+        note * 1.002,
+        1.8,
+        'sine',
+        0.018,
+        i * 0.09
+      );
+    });
+
+    // Warm low bass note
+    this.playTone(
+      notes[0] / 2,
+      notes[0] / 2,
+      2.2,
+      'triangle',
+      0.025
+    );
+
+    // Light melodic golf-club sparkle
+    const melody = [
+      notes[2] * 2,
+      notes[3] * 2,
+      notes[2] * 2,
+      notes[1] * 2
+    ];
+
+    melody.forEach((note, i) => {
+      this.playTone(
+        note,
+        note * 1.003,
+        0.65,
+        'sine',
+        0.009,
+        0.35 + i * 0.38
+      );
+    });
+  };
+
+  playPhrase();
+
+  this.menuTimer = setInterval(playPhrase, 4200);
+}
+
+stopMenuMusic() {
+  if (this.menuTimer) {
+    clearInterval(this.menuTimer);
+  }
+
+  this.menuTimer = null;
+}
+
 
       startFlightSound() {
         this.init();
@@ -3821,7 +3880,7 @@
     const BROADCAST_TONES = ['AUGUSTA', 'IRISH_DAVE', 'TIN_CUP', 'PLAYGROUND'];
 
     const broadcastCfg = (() => {
-      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '' };
+      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 4 };
       try {
         let saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
         if (!saved) {
@@ -3833,6 +3892,10 @@
       } catch {}
       return def;
     })();
+
+    // Chat Factor: odds of a call at levels 1-5, [routine moments, birdie/water/OB]. Aces and eagles are always called.
+    const CHAT_ODDS = { 1: [0.1, 0.35], 2: [0.3, 0.7], 3: [0.6, 0.9], 4: [1, 1], 5: [1, 1] };
+    if (!CHAT_ODDS[broadcastCfg.chat]) broadcastCfg.chat = 4;
 
     const STINGER_CONFIG = {
       tee:      { notes: [392.00, 523.25],                   type: 'triangle', dur: 0.14, gain: 0.08, gap: 0.07, duck: 0.35, delay: 140 },
@@ -7496,15 +7559,15 @@
     const PREFS_KEY = 'turboTurfLobbyPrefs_v1';
     const lobbyPrefs = { volume: 80, voiceVolume: 96, gender: state.gender, hand: state.handedness, sfxMuted: false };
     function applyLobbyVolume(){ sfx.masterVolume=lobbyPrefs.volume/100; if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(sfx.muted?0:sfx.masterVolume,sfx.ctx.currentTime,.04); }
-    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';$('settings-summary').textContent=`${broadcastCfg.enabled?broadcastCfg.tone.replace('_',' '):'Commentary off'} · ${(HI?'High':'Low')} graphics`;}
+    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-chat').value=String(broadcastCfg.chat);$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';$('settings-summary').textContent=`${broadcastCfg.enabled?broadcastCfg.tone.replace('_',' '):'Commentary off'} · ${(HI?'High':'Low')} graphics`;}
     function saveLobbyPrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify(lobbyPrefs));}catch{} syncSettingsControls();}
-    function applySettingsFromControls(){const $=id=>document.getElementById(id);setCommentator($('settings-commentator').value);broadcastCfg.voiceFallback=$('settings-voice').value==='on';broadcastCfg.captionsEnabled=$('settings-captions').value==='on';if(!broadcastCfg.captionsEnabled)document.getElementById('announcer-caption')?.classList.remove('show');saveBroadcastCfg();syncAnnouncerButton();const muted=$('settings-sfx').value==='off';if(sfx.muted!==muted){sfx.muted=muted;if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(muted?0:sfx.masterVolume,sfx.ctx.currentTime,.03);}lobbyPrefs.volume=Number($('settings-volume').value);lobbyPrefs.voiceVolume=Number($('settings-voice-volume').value);lobbyPrefs.gender=$('settings-gender').value;lobbyPrefs.hand=$('settings-hand').value;lobbyPrefs.sfxMuted=sfx.muted;applyLobbyVolume();const hi=$('settings-graphics').value==='high';if(HI!==hi){HI=hi;try{localStorage.setItem('turboTurfGfx',hi?'high':'low')}catch{}applyGraphics();buildCourseVisuals(state.holeIndex);linearizeColors();}const vi=VIEWS.indexOf($('settings-camera').value);if(vi>=0&&vi!==state.view)setView(vi);const g=$('settings-gender').value;if(g!==state.gender){state.gender=g;golfer.applyAppearance(g);}const h=$('settings-hand').value;if(h!==state.handedness){state.handedness=h;updateGolferCharacter(0);}const pm=$('settings-pro').value==='on';if(pm!==proMode)toggleProMode();saveLobbyPrefs();$('btn-mute').textContent=sfx.muted?'🔇 MUTED':'🔊 SFX';}
+    function applySettingsFromControls(){const $=id=>document.getElementById(id);setCommentator($('settings-commentator').value);broadcastCfg.chat=Number($('settings-chat').value);broadcastCfg.voiceFallback=$('settings-voice').value==='on';broadcastCfg.captionsEnabled=$('settings-captions').value==='on';if(!broadcastCfg.captionsEnabled)document.getElementById('announcer-caption')?.classList.remove('show');saveBroadcastCfg();syncAnnouncerButton();const muted=$('settings-sfx').value==='off';if(sfx.muted!==muted){sfx.muted=muted;if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(muted?0:sfx.masterVolume,sfx.ctx.currentTime,.03);}lobbyPrefs.volume=Number($('settings-volume').value);lobbyPrefs.voiceVolume=Number($('settings-voice-volume').value);lobbyPrefs.gender=$('settings-gender').value;lobbyPrefs.hand=$('settings-hand').value;lobbyPrefs.sfxMuted=sfx.muted;applyLobbyVolume();const hi=$('settings-graphics').value==='high';if(HI!==hi){HI=hi;try{localStorage.setItem('turboTurfGfx',hi?'high':'low')}catch{}applyGraphics();buildCourseVisuals(state.holeIndex);linearizeColors();}const vi=VIEWS.indexOf($('settings-camera').value);if(vi>=0&&vi!==state.view)setView(vi);const g=$('settings-gender').value;if(g!==state.gender){state.gender=g;golfer.applyAppearance(g);}const h=$('settings-hand').value;if(h!==state.handedness){state.handedness=h;updateGolferCharacter(0);}const pm=$('settings-pro').value==='on';if(pm!==proMode)toggleProMode();saveLobbyPrefs();$('btn-mute').textContent=sfx.muted?'🔇 MUTED':'🔊 SFX';}
     try{const saved=JSON.parse(localStorage.getItem(PREFS_KEY)||'null');if(saved){lobbyPrefs.volume=Math.max(0,Math.min(100,Number(saved.volume??80)));lobbyPrefs.voiceVolume=Math.max(0,Math.min(100,Number(saved.voiceVolume??96)));if(saved.gender)state.gender=saved.gender;if(saved.hand)state.handedness=saved.hand;if(saved.sfxMuted!==undefined)sfx.muted=!!saved.sfxMuted;}}catch{} applyLobbyVolume();
     document.getElementById('settings-volume').addEventListener('input',e=>{lobbyPrefs.volume=Number(e.target.value);applyLobbyVolume();document.getElementById('settings-volume-value').textContent=e.target.value+'%';saveLobbyPrefs();});
     document.getElementById('settings-voice-volume').addEventListener('input',e=>{lobbyPrefs.voiceVolume=Number(e.target.value);document.getElementById('settings-voice-volume-value').textContent=e.target.value+'%';saveLobbyPrefs();});
-    ['settings-commentator','settings-voice','settings-captions','settings-sfx','settings-graphics','settings-camera','settings-pro','settings-gender','settings-hand'].forEach(id=>document.getElementById(id).addEventListener('change',applySettingsFromControls));
+    ['settings-commentator','settings-chat','settings-voice','settings-captions','settings-sfx','settings-graphics','settings-camera','settings-pro','settings-gender','settings-hand'].forEach(id=>document.getElementById(id).addEventListener('change',applySettingsFromControls));
     document.getElementById('settings-done').addEventListener('click',()=>{applySettingsFromControls();document.getElementById('game-settings').open=false;});
-    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',voice:'on',captions:'on',sfx:'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
+    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',chat:'4',voice:'on',captions:'on',sfx:'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
     document.getElementById('game-settings').addEventListener('toggle',()=>{if(document.getElementById('game-settings').open)syncSettingsControls();});
 
     function duckAmbience(factor = 0.3, holdMs = 2400) {
@@ -7520,6 +7583,7 @@
     }
 
     function playStinger(event) {
+      if (event === 'safe' || event === 'putt') return; // no fanfare for filler calls
       const cfg = STINGER_CONFIG[event] || STINGER_CONFIG.par;
       if (sfx.muted) return;
       sfx.init();
@@ -7551,6 +7615,17 @@
       if (event === 'blowup' && ((c.strokes < 10 && no(/double digits/i)) || (c.strokes !== 8 && no(/snowman/i)))) return false;
       return true;
     }
+
+    // Level 5 filler lines for shots with no bigger story
+    EVENT_PRIORITY.safe = 28; EVENT_PRIORITY.putt = 28;
+    COPY_BANK.AUGUSTA.safe = [["BOOTH", "A measured shot, and play continues."], ["BOOTH", "That leaves a little more work to do."], ["BOOTH", "A quiet, sensible result there."]];
+    COPY_BANK.AUGUSTA.putt = [["BOOTH", "The putt slides by. There is more to do."], ["BOOTH", "Not this time, though the effort was there."], ["BOOTH", "That one stays above ground for now."]];
+    COPY_BANK.IRISH_DAVE.safe = [["BOOTH", "Ah sure, that’ll do grand."], ["BOOTH", "Still in the game, and that’s the main thing."], ["BOOTH", "No harm done there at all."]];
+    COPY_BANK.IRISH_DAVE.putt = [["BOOTH", "Ah, it wouldn’t drop for love nor money."], ["BOOTH", "It had a look and kept on going."], ["BOOTH", "Not that one. Go again."]];
+    COPY_BANK.TIN_CUP.safe = [["BOOTH", "Well, you can find it, and that counts."], ["BOOTH", "Ain’t pretty, ain’t ugly. Keep swingin’."], ["BOOTH", "That’ll play. Next one."]];
+    COPY_BANK.TIN_CUP.putt = [["BOOTH", "Burned right on by. Cup said no thanks."], ["BOOTH", "Had the speed, didn’t have the address."], ["BOOTH", "Still putting. Happens to the best of us."]];
+    COPY_BANK.PLAYGROUND.safe = [["BOOTH", "That is officially a golf shot."], ["BOOTH", "Nothing to frame, nothing to hide."], ["BOOTH", "The ball has moved. Progress!"]];
+    COPY_BANK.PLAYGROUND.putt = [["BOOTH", "The hole politely declined."], ["BOOTH", "So close to being interesting."], ["BOOTH", "The ball went sightseeing past the cup."]];
 
     function formatBroadcastLine(event, ctx = {}) {
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
@@ -7680,7 +7755,7 @@
       broadcastState.queue.sort((a, b) => b.priority - a.priority || a.at - b.at);
       const item = broadcastState.queue.shift();
       // Events are short-lived. Do not announce a stale shot after the player has moved on.
-      if (performance.now() - item.at > (item.priority >= 80 ? 14000 : 9000)) {
+      if (performance.now() - item.at > (item.priority >= 80 || broadcastCfg.chat === 5 ? 14000 : 9000)) {
         setTimeout(flushBroadcastQueue, 0);
         return;
       }
@@ -7714,6 +7789,9 @@
       if (!broadcastCfg.enabled || Math.random() > chance) return;
       const now = performance.now();
       const prio = EVENT_PRIORITY[event] ?? 30;
+      const odds = CHAT_ODDS[broadcastCfg.chat];
+      const rate = (event === 'ace' || event === 'eagle') ? 1 : ['birdie', 'water', 'ob'].includes(event) ? odds[1] : odds[0];
+      if (Math.random() >= rate) return;
       const lastAt = broadcastState.lastEventAt[event] ?? 0;
       if (prio < 75 && now - lastAt < 2600) return;
       broadcastState.lastEventAt[event] = now;
@@ -8582,12 +8660,14 @@
             // Only call it short if the ball never got to the hole.
             const reached = (pos.x - hole.pin.x) * (hole.pin.x - state.shotStartPos.x) + (pos.z - hole.pin.z) * (hole.pin.z - state.shotStartPos.z);
             if (reached < 0) commentate('short', 1, settleCtx);
+            else if (broadcastCfg.chat === 5) commentate('putt', 1, settleCtx);
           }
           else if ((priorLie === 'SAND' || priorLie === 'ROUGH') && (state.lie === 'FAIRWAY' || state.lie === 'GREEN')) commentate('recovery', 1, settleCtx);
           else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', 1, settleCtx);
           else if (state.lie === 'SAND') commentate('sand', 1, settleCtx);
           else if (state.lie === 'ROUGH') commentate('rough', 1, settleCtx);
           else if (priorLie === 'TEE' && hole.par > 3 && shotDistYds >= 255) commentate('bomb', 1, settleCtx);
+          else if (broadcastCfg.chat === 5) commentate('safe', 1, settleCtx);
         }
 
         aimAtPin();
