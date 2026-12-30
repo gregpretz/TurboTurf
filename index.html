@@ -804,7 +804,7 @@
   <div id="modal-overlay">
     <div class="glass-panel gold-border modal-card">
       <div class="game-title">TURBO TURF: ARCADE LINKS</div>
-      <div class="subtitle" id="modal-subtitle">ANDERSON BEACH GC · PAR 72</div>
+      <div class="subtitle" id="modal-subtitle">K. MAC GC · PAR 72</div>
       <div id="modal-desc" style="color:#cbd5e1; font-size:14px; line-height:1.5; margin-bottom:8px;">
         Pull back with your mouse to charge power, then snap forward straight up the track to launch! Watch the wind and green slope grids.
       </div>
@@ -838,7 +838,7 @@
     <div class="lobby-section"><div class="lobby-kicker">Choose your course</div>
         <div class="course-carousel-header">
           <span class="setup-label" style="margin:0;">Slide to Select Course</span>
-          <span class="setup-label" id="selected-course-badge" style="margin:0; color:#c6f36b;">9-HOLE CHAMPIONSHIP</span>
+          <span class="setup-label" id="selected-course-badge" style="margin:0; color:#c6f36b;">K. MAC GC (18H)</span>
         </div>
         <div class="course-carousel" id="course-carousel"></div>
         </div>
@@ -1543,7 +1543,37 @@
     addHole('18TH & FOREMOST', 4, 4, [[-20,235],[18,145],[52,55],[38,-35],[8,-125],[-25,-215],[22,-260]], [[20,138,12,16],[55,48,14,18],[40,-42,12,16],[5,-132,13,17],[-28,-208,11,14],[36,-252,12,14]], [[92,-10,46,120],[-88,-155,38,98]], [0.024,-0.020]);
 
 
+    // K. Mac GC (Tempe, AZ): blue tee yardages; flat parkland
+    const KMAC_START = COURSES.length;
+    addHole('K. MAC NO. 1', 4, 0, [[0,181.79],[-6,61.81],[-4,-58.17],[4,-181.79]], [[-18,-175.79,9,11],[26,-185.79,9,11],[30,-44,10,15]], [], [0.012,0.018]);
+    addHole('K. MAC NO. 2', 5, 0, [[-6,284.79],[4,96.83],[8,-91.13],[2,-284.79]], [[-20,-278.79,9,11],[24,-288.79,9,11],[-30,-68,10,15]], [[-52,205,13,22]], [-0.012,0.018]);
+    addHole('K. MAC NO. 3', 4, 0, [[10,198.06],[8,67.34],[-6,-63.38],[-12,-198.06]], [[-34,-192.06,9,11],[10,-202.06,9,11],[30,-48,10,15]], [], [0.012,0.018]);
+    addHole('K. MAC NO. 4', 5, 0, [[-6,256.42],[-2,87.18],[2,-82.06],[6,-256.42]], [[-16,-250.42000000000002,9,11],[28,-260.42,9,11],[-30,-62,10,15]], [[58,0,9,200]], [-0.012,0.018]);
+    addHole('K. MAC NO. 5', 3, 0, [[-4,91.85],[-2,31.23],[2,-29.39],[6,-91.85]], [[-16,-85.85,9,11],[28,-95.85,9,11]], [[-40,0,10,85]], [0.012,0.018]);
+    addHole('K. MAC NO. 6', 4, 0, [[-12,181.26],[-8,61.63],[6,-58.0],[18,-181.26]], [[-4,-175.26,9,11],[40,-185.26,9,11],[-30,-44,10,15]], [], [-0.012,0.018]);
+    addHole('K. MAC NO. 7', 4, 0, [[6,177.7],[-4,60.42],[-6,-56.87],[0,-177.7]], [[-22,-171.7,9,11],[22,-181.7,9,11],[30,-43,10,15]], [], [0.012,0.018]);
+    addHole('K. MAC NO. 8', 3, 0, [[-6,97.22],[-6,33.06],[0,-31.11],[6,-97.22]], [[-16,-91.22,9,11],[28,-101.22,9,11]], [[48,-39,22,48],[48,62,22,28]], [-0.012,0.018]);
+    addHole('K. MAC NO. 9', 4, 0, [[-14,194.01],[-4,65.97],[8,-62.08],[6,-194.01]], [[-16,-188.01,9,11],[28,-198.01,9,11],[30,-47,10,15]], [[-55,-182,25,34],[54,-78,18,55],[58,109,32,28]], [0.012,0.018]);
+    addHole('K. MAC NO. 10', 5, 0, [[-8,257.38],[-2,87.51],[4,-82.36],[8,-257.38]], [[-14,-251.38,9,11],[30,-261.38,9,11],[-30,-62,10,15]], [], [-0.012,0.018]);
+    addHole('K. MAC NO. 11', 3, 0, [[12,84.35],[4,28.68],[-4,-26.99],[-8,-84.35]], [[-30,-78.35,9,11],[14,-88.35,9,11]], [[0,0,55,22]], [0.012,0.018]);
+    addHole('K. MAC NO. 12', 4, 0, [[0,200.92],[6,68.31],[4,-64.29],[2,-200.92]], [[-20,-194.92,9,11],[24,-204.92,9,11],[-30,-48,10,15]], [[44,145,28,40]], [-0.012,0.018]);
+    addHole('K. MAC NO. 13', 3, 0, [[-10,107.53],[-4,36.56],[4,-34.41],[10,-107.53]], [[-12,-101.53,9,11],[32,-111.53,9,11]], [], [0.012,0.018]);
+    addHole('K. MAC NO. 14', 4, 0, [[0,179.4],[2,61.0],[-4,-57.41],[-2,-179.4]], [[-24,-173.4,9,11],[20,-183.4,9,11],[-30,-43,10,15]], [], [-0.012,0.018]);
+    addHole('K. MAC NO. 15', 5, 0, [[-6,264.25],[-10,89.84],[2,-84.56],[6,-264.25]], [[-16,-258.25,9,11],[28,-268.25,9,11],[30,-63,10,15]], [[48,-159,17,50],[-48,-95,14,45]], [0.012,0.018]);
+    addHole('K. MAC NO. 16', 4, 0, [[20,215.77],[42,73.36],[14,-69.05],[-32,-215.77]], [[-54,-209.77,9,11],[-10,-219.77,9,11],[-30,-52,10,15]], [[-18,181,20,32]], [-0.012,0.018]);
+    addHole('K. MAC NO. 17', 4, 0, [[2,170.33],[4,57.91],[-2,-54.51],[4,-170.33]], [[-18,-164.33,9,11],[26,-174.33,9,11],[30,-41,10,15]], [[-48,68,24,45]], [0.012,0.018]);
+    addHole('K. MAC NO. 18', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[-14,-211.88,9,11],[30,-221.88,9,11],[-30,-52,10,15]], [], [-0.012,0.018]);
+    const KMAC_INDICES = COURSES.slice(KMAC_START).map((c, i) => { c.level = true; return KMAC_START + i; });
+
+
     const COURSE_PACKS = [
+      {
+        id: 'kmac-18',
+        name: 'K. Mac GC',
+        badge: 'NEW · 18 HOLES',
+        tag: "This 18-hole course provides an excellent round of golf for every skill level at an affordable price. This well-maintained course has been a favorite to Arizona golfers and is consistently ranked as one of the area's top courses. The course, while flat, has well-placed hazards that provide a fun and challenging golf experience.",
+        indices: KMAC_INDICES
+      },
       {
         id: 'beach-inspired-18',
         name: 'Anderson Beach GC',
@@ -1680,6 +1710,7 @@
       }
 
       if (hole.style !== 1) h = Math.max(h, -1.2);
+      if (hole.level) h = 1.4 + Math.sin(x * 0.05) * Math.cos(z * 0.04) * 0.2;
 
       // 3. Check Green & Pin Zone (smoothly flattened plane with intentional tilt for putting!)
       const dxPin = x - hole.pin.x;
@@ -1687,7 +1718,7 @@
       const distPin = Math.hypot(dxPin, dzPin);
 
       // Compute reference green center height
-      const greenBaseH = [6.4, 2.0, 6.1, 4.8, 3.6][hole.style];
+      const greenBaseH = hole.level ? 1.7 : [6.4, 2.0, 6.1, 4.8, 3.6][hole.style];
       // Multi-scale, low-amplitude putting contours: broad shoulders plus a gentle
       // asymmetric roll. These remain deterministic so the green reads consistently.
       const greenR = Math.max(0.001, hole.greenRadius);
@@ -1710,7 +1741,7 @@
       // 4. Tee Box flattening
       const distTee = Math.hypot(x - hole.tee.x, z - hole.tee.z);
       if (distTee <= 9.5) {
-        const teeFlatH = [7.7, 12.9, 2.3, 5.2, 4.1][hole.style];
+        const teeFlatH = hole.level ? 1.8 : [7.7, 12.9, 2.3, 5.2, 4.1][hole.style];
         const blend = 1 - smoothstep(6.5, 9.5, distTee);
         h = h * (1 - blend) + teeFlatH * blend;
         if (distTee <= 7.0) {
@@ -3632,14 +3663,14 @@
      */
     const state = {
       phase: 'TITLE', // 'TITLE' | 'AIMING' | 'SWINGING' | 'FLIGHT' | 'HOLE_OUT' | 'ROUND_END'
-      holeIndex: 9,
+      holeIndex: KMAC_INDICES[0],
       stroke: 1,
       scores: Array(18).fill(null),
       clubIndex: 0,
       gender: 'MALE',      // 'MALE' | 'FEMALE'
       handedness: 'RIGHT', // 'RIGHT' | 'LEFT'
       coursePackIndex: 0,
-      activeHoleIndices: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+      activeHoleIndices: KMAC_INDICES.slice(),
       aimYaw: 0,        // Radians; 0 = -Z (North), PI/2 = -X (West)
       cameraOrbitYaw: 0,
       cameraOrbitPitch: 0.24,
@@ -3904,7 +3935,8 @@
       state.practice = null;
       document.getElementById('btn-practice').textContent = 'Practice putting';
       state.activeHoleIndices = saved.activeHoleIndices.slice();
-      state.coursePackIndex = typeof saved.coursePackIndex === 'number' ? saved.coursePackIndex : 0;
+      // Match the saved course by its holes, so reordering the slider is safe
+      state.coursePackIndex = Math.max(0, COURSE_PACKS.findIndex(c => c.indices.join() === state.activeHoleIndices.join()));
       state.gender = saved.gender === 'FEMALE' ? 'FEMALE' : 'MALE';
       state.handedness = saved.handedness === 'LEFT' ? 'LEFT' : 'RIGHT';
       golfer.applyAppearance(state.gender);
