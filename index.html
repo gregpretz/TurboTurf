@@ -7786,7 +7786,26 @@
       return english.find(v => /natural|neural|premium|enhanced/i.test(v.name)) || english[0] || voices[0] || null;
     }
 
+    // Commentary is written for a male golfer; reword it when a female golfer is selected.
+    // First names are never changed.
+    function genderLine(line) {
+      if (state.gender !== 'FEMALE') return line;
+      // About a bystander, not the golfer.
+      if (/that guy[’']s house/i.test(line)) return line;
+      const matchCase = (from, to) => from.length > 1 && from === from.toUpperCase() ? to.toUpperCase()
+        : from[0] === from[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to;
+      const words = { he: 'she', him: 'her', his: 'her', himself: 'herself', man: 'woman', guy: 'gal', lad: 'lass' };
+      return line
+        .replace(/, man!/gi, '!')
+        .replace(/\bgentleman([’'])s\b/gi, (m, q) => matchCase(m[0], 'l') + 'ady' + q + 's')
+        .replace(/\btestosterone\b/gi, 'adrenaline')
+        // The lookaheads skip the caddie ("that man has seen things") and the gator.
+        .replace(/\b(he|him|his|himself|man|guy|lad)\b(?! has seen things| a brand-new chew toy)/gi,
+          word => matchCase(word, words[word.toLowerCase()]));
+    }
+
     function speakLine(speaker, line, item = {}) {
+      line = genderLine(line);
       const cap = document.getElementById('announcer-caption');
       if (cap && broadcastCfg.captionsEnabled) {
         const label = `${broadcastCfg.tone.replace('_', ' ')} · ${speaker === 'COLOR' ? 'COLOR ANALYST' : 'PLAY-BY-PLAY'}`;
