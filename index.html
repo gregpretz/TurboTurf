@@ -9359,6 +9359,7 @@ stopMenuMusic() {
       const tbody = document.getElementById('scorecard-body');
       const cta = document.getElementById('modal-cta-btn');
       const desc = document.getElementById('modal-desc');
+      if (desc.dataset.help === undefined) desc.dataset.help = desc.textContent; // keep the how-to-swing text
       const setupWrap = document.getElementById('tee-setup-wrap');
       const carousel = document.getElementById('course-carousel');
 
@@ -9403,11 +9404,15 @@ stopMenuMusic() {
             <div class="course-card-tag">${pack.tag}</div>
           `;
           card.onclick = () => {
+            if (isRoundOver) {
+              if (pIdx === state.coursePackIndex) return; // keep the finished scorecard up
+              state.phase = 'TITLE'; // a different course goes back to its tee-off screen
+            }
             state.coursePackIndex = pIdx;
             state.activeHoleIndices = pack.indices.slice();
             state.scores = Array(state.activeHoleIndices.length).fill(null);
             card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-            openScorecardModal(isRoundOver);
+            openScorecardModal(state.phase !== 'TITLE' && isRoundOver);
           };
           carousel.appendChild(card);
         });
@@ -9488,6 +9493,7 @@ stopMenuMusic() {
 
       if (state.phase === 'TITLE') {
         desc.style.display = 'block';
+        desc.textContent = desc.dataset.help;
         cta.textContent = 'TEE OFF!';
         cta.onclick = () => {
           const root = document.documentElement;
