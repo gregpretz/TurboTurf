@@ -635,6 +635,7 @@
     .settings-content{padding:0 14px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .settings-group{padding:11px;border-radius:10px;background:rgba(18,37,49,.72);border:1px solid rgba(255,255,255,.09);min-width:0}
     .settings-group h3{font:900 11px 'Chakra Petch',sans-serif;letter-spacing:.12em;color:#6ee7f9;margin:0 0 10px;text-transform:uppercase}
+    #game-settings .settings-group p{font-size:12px;line-height:1.4;color:#dbeafe}
     .setting-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-size:12px;color:#dbeafe}
     .setting-row select,.setting-row input[type=range]{max-width:145px;width:48%;accent-color:#c6f36b}.setting-row select{background:#10251d;color:#f8fafc;border:1px solid #52745c;border-radius:7px;padding:6px;font:700 11px 'Chakra Petch',sans-serif}.setting-row output{color:#c6f36b;font-weight:900;min-width:30px;text-align:right}
     #ingame-settings{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(3,10,16,.72);padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
@@ -723,7 +724,7 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
-      <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta</option><option value="IRISH_DAVE">🎙 Irish Dave</option><option value="TIN_CUP">🎙 Tin Cup</option><option value="PLAYGROUND">🎙 Playground</option><option value="OFF">🎙 Off</option></select>
+      <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta Jim</option><option value="IRISH_DAVE">🎙 Irish Davey</option><option value="TIN_CUP">🎙 Tin Gary</option><option value="PLAYGROUND">🎙 Playground</option></select>
       <select class="arcade-btn chat-select" id="hud-chat" aria-label="Chat Factor" title="Chat Factor"><option value="1">💬 1 — Asleep At the Wheel</option><option value="2">💬 2 — Just Checking In</option><option value="3">💬 3 — Conversationalist</option><option value="4">💬 4 — Filling the Airwaves</option><option value="5">💬 5 — Chatty Cathy</option></select>
       <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
@@ -808,7 +809,7 @@
         Pull back with your mouse to charge power, then snap forward straight up the track to launch! Watch the wind and green slope grids.
       </div>
       <div class="tee-setup-wrap" id="tee-setup-wrap">
-      <details class="settings-panel" id="game-settings" closed><summary><span>GAME SETTINGS</span><span class="settings-summary" id="settings-summary">Audio · Graphics · Camera · Commentary</span></summary>
+      <details class="settings-panel" id="game-settings" closed><summary><span>GAME SETTINGS</span><span class="settings-summary" id="settings-summary">Player Setup · Audio · Video</span></summary>
         <div class="settings-content">
           <section class="settings-group"><h3>Player & Gameplay</h3>
             <label class="setting-row"><span>Pro mode</span><select id="settings-pro"><option value="off">Off</option><option value="on">On</option></select></label>
@@ -817,8 +818,8 @@
             <p class="settings-summary">*Pro Mode: Removes on course assistance, mulligan(s) & increases course difficulty.</p>
           </section>
           <section class="settings-group"><h3>Audio & Commentary</h3>
-            <label class="setting-row"><span>Commentator</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta</option><option value="IRISH_DAVE">Irish Dave</option><option value="TIN_CUP">Tin Cup</option><option value="PLAYGROUND">Playground</option><option value="OFF">Off</option></select></label>
-            <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2">2 — Just Checking In</option><option value="3">3 — Conversationalist</option><option value="4" selected>4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
+            <label class="setting-row"><span>Commentator</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta Jim</option><option value="IRISH_DAVE">Irish Davey</option><option value="TIN_CUP">Tin Gary</option><option value="PLAYGROUND">Playground</option></select></label>
+            <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2" selected>2 — Just Checking In</option><option value="3">3 — Conversationalist</option><option value="4">4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
             <label class="setting-row"><span>Spoken voice</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Sound effects</span><select id="settings-sfx"><option value="on">On</option><option value="off">Off</option></select></label>
@@ -3929,13 +3930,14 @@ stopMenuMusic() {
     const BROADCAST_TONES = ['AUGUSTA', 'IRISH_DAVE', 'TIN_CUP', 'PLAYGROUND'];
 
     const broadcastCfg = (() => {
-      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 4 };
+      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 2, chatDefault: 2 };
       try {
         let saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
         if (!saved) {
           const old = JSON.parse(localStorage.getItem('turboTurfBroadcast_v1') || 'null');
           if (old) saved = { ...old, tone: 'AUGUSTA' };
         }
+        if (saved && saved.chatDefault !== 2 && saved.chat === 4) delete saved.chat;
         if (saved && typeof saved === 'object') return { ...def, ...saved, tone: BROADCAST_TONES.includes(saved.tone) ? saved.tone : 'AUGUSTA', enabled: saved.enabled !== false, voiceFallback: saved.voiceFallback !== false, captionsEnabled: saved.captionsEnabled !== false };
         if (localStorage.getItem('turboTurfAnnouncer') === 'off') def.enabled = false;
       } catch {}
@@ -3944,7 +3946,7 @@ stopMenuMusic() {
 
     // Chat Factor: odds of a call at levels 1-5, [routine moments, birdie/water/OB]. Aces and eagles are always called.
     const CHAT_ODDS = { 1: [0.1, 0.35], 2: [0.3, 0.7], 3: [0.6, 0.9], 4: [1, 1], 5: [1, 1] };
-    if (!CHAT_ODDS[broadcastCfg.chat]) broadcastCfg.chat = 4;
+    if (!CHAT_ODDS[broadcastCfg.chat]) broadcastCfg.chat = 2;
 
     const STINGER_CONFIG = {
       tee:      { notes: [392.00, 523.25],                   type: 'triangle', dur: 0.14, gain: 0.08, gap: 0.07, duck: 0.35, delay: 140 },
@@ -7597,7 +7599,7 @@ stopMenuMusic() {
     function syncAnnouncerButton() {
       const value = broadcastCfg.enabled ? (BROADCAST_TONES.includes(broadcastCfg.tone) ? broadcastCfg.tone : 'AUGUSTA') : 'OFF';
       document.querySelectorAll('.commentator-select').forEach(sel => { sel.value = value; });
-      document.getElementById('hud-chat').value = String(broadcastCfg.chat || 4);
+      document.getElementById('hud-chat').value = String(broadcastCfg.chat || 2);
       const voiceBtn = document.getElementById('btn-announcer-voice');
       if (voiceBtn) {
         voiceBtn.textContent = broadcastCfg.voiceFallback ? '🔊 Voice On' : '🔇 Voice Off';
@@ -7609,7 +7611,7 @@ stopMenuMusic() {
     const PREFS_KEY = 'turboTurfLobbyPrefs_v1';
     const lobbyPrefs = { volume: 80, voiceVolume: 96, gender: state.gender, hand: state.handedness, sfxMuted: false };
     function applyLobbyVolume(){ sfx.masterVolume=lobbyPrefs.volume/100; if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(sfx.muted?0:sfx.masterVolume,sfx.ctx.currentTime,.04); }
-    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-chat').value=String(broadcastCfg.chat);$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';$('settings-summary').textContent=`${broadcastCfg.enabled?broadcastCfg.tone.replace('_',' '):'Commentary off'} · ${(HI?'High':'Low')} graphics`;}
+    function syncSettingsControls(){const $=id=>document.getElementById(id);$('settings-graphics').value=HI?'high':'low';$('settings-camera').value=VIEWS[state.view]||'Standard';$('settings-pro').value=proMode?'on':'off';$('settings-gender').value=state.gender;$('settings-hand').value=state.handedness;$('settings-commentator').value=broadcastCfg.enabled?broadcastCfg.tone:'OFF';$('settings-chat').value=String(broadcastCfg.chat);$('settings-voice').value=broadcastCfg.voiceFallback?'on':'off';$('settings-captions').value=broadcastCfg.captionsEnabled?'on':'off';$('settings-sfx').value=sfx.muted?'off':'on';$('settings-volume').value=lobbyPrefs.volume;$('settings-volume-value').textContent=lobbyPrefs.volume+'%';$('settings-voice-volume').value=lobbyPrefs.voiceVolume;$('settings-voice-volume-value').textContent=lobbyPrefs.voiceVolume+'%';}
     function saveLobbyPrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify(lobbyPrefs));}catch{} syncSettingsControls();}
     function applySettingsFromControls(){const $=id=>document.getElementById(id);setCommentator($('settings-commentator').value);broadcastCfg.chat=Number($('settings-chat').value);broadcastCfg.voiceFallback=$('settings-voice').value==='on';broadcastCfg.captionsEnabled=$('settings-captions').value==='on';if(!broadcastCfg.captionsEnabled)document.getElementById('announcer-caption')?.classList.remove('show');saveBroadcastCfg();syncAnnouncerButton();const muted=$('settings-sfx').value==='off';if(sfx.muted!==muted){sfx.muted=muted;if(sfx.output&&sfx.ctx)sfx.output.gain.setTargetAtTime(muted?0:sfx.masterVolume,sfx.ctx.currentTime,.03);}lobbyPrefs.volume=Number($('settings-volume').value);lobbyPrefs.voiceVolume=Number($('settings-voice-volume').value);lobbyPrefs.gender=$('settings-gender').value;lobbyPrefs.hand=$('settings-hand').value;lobbyPrefs.sfxMuted=sfx.muted;applyLobbyVolume();const hi=$('settings-graphics').value==='high';if(HI!==hi){HI=hi;try{localStorage.setItem('turboTurfGfx',hi?'high':'low')}catch{}applyGraphics();buildCourseVisuals(state.holeIndex);linearizeColors();}const vi=VIEWS.indexOf($('settings-camera').value);if(vi>=0&&vi!==state.view)setView(vi);const g=$('settings-gender').value;if(g!==state.gender){state.gender=g;golfer.applyAppearance(g);}const h=$('settings-hand').value;if(h!==state.handedness){state.handedness=h;updateGolferCharacter(0);}const pm=$('settings-pro').value==='on';if(pm!==proMode)toggleProMode();saveLobbyPrefs();$('btn-mute').textContent=sfx.muted?'🔇 MUTED':'🔊 SFX';}
     try{const saved=JSON.parse(localStorage.getItem(PREFS_KEY)||'null');if(saved){lobbyPrefs.volume=Math.max(0,Math.min(100,Number(saved.volume??80)));lobbyPrefs.voiceVolume=Math.max(0,Math.min(100,Number(saved.voiceVolume??96)));if(saved.gender)state.gender=saved.gender;if(saved.hand)state.handedness=saved.hand;if(saved.sfxMuted!==undefined)sfx.muted=!!saved.sfxMuted;}}catch{} applyLobbyVolume();
@@ -8006,7 +8008,12 @@ stopMenuMusic() {
     window.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.isPrimary) return; // Left mouse button or first finger only
       if (state.phase === 'FLYOVER' && !e.target.closest('button')) { state.phase = 'AIMING'; return; }
-      if (state.overview && !e.target.closest('button')) { state.overview = false; return; } // close without swinging
+      if (state.overview && !e.target.closest('button')) {
+        // aim view: drag above the line to keep aiming, tap below it to go back to the swing view
+        if (e.clientY < window.innerHeight * SWING_ZONE) aimDrag = { id: e.pointerId, x: e.clientX };
+        else state.overview = false;
+        return;
+      }
       if (state.phase !== 'AIMING') return;
       if (e.target.closest('button') || e.target.closest('#modal-overlay')) return;
 
@@ -8938,6 +8945,9 @@ stopMenuMusic() {
       const desiredLook = new THREE.Vector3();
 
       if (state.phase !== 'AIMING') state.overview = false;
+      const hint = document.getElementById('swipe-hint');
+      const hintText = state.overview ? '- Tap below this line to continue' : 'Drag above this line to aim · swipe down then up here to swing';
+      if (hint.textContent !== hintText) hint.textContent = hintText;
 
       if (state.overview) {
         frameAimLine(desiredPos, desiredLook);
@@ -9654,7 +9664,7 @@ stopMenuMusic() {
 
     const topHud = document.getElementById('top-hud');
     // 🗺: fly from the ball, along the rest of the hole, to the pin. Press again to skip.
-    // Tap = flyover. Hold = high view of the whole aim line (tap anywhere to close).
+    // Tap = flyover. Hold = high view of the whole aim line (drag above the line to aim, tap below it to close).
     const flyBtn = document.getElementById('btn-top');
     let holdTimer = null, heldLong = false;
     const cancelHold = () => clearTimeout(holdTimer);
@@ -9670,7 +9680,7 @@ stopMenuMusic() {
         state.phase = 'AIMING';
         state.overview = true;
         navigator.vibrate?.(20);
-        showCallout('AIM VIEW', 'TAP TO CLOSE');
+        showCallout('AIM VIEW', 'DRAG ABOVE THE LINE TO AIM');
       }, 450);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => flyBtn.addEventListener(t, cancelHold));
