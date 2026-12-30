@@ -8946,7 +8946,7 @@ stopMenuMusic() {
 
       if (state.phase !== 'AIMING') state.overview = false;
       const hint = document.getElementById('swipe-hint');
-      const hintText = state.overview ? 'Drag above this line to aim ⇑ Tap below it to continue' : 'Drag above this line to aim · swipe down then up here to swing';
+      const hintText = state.overview ? 'Drag above this line to aim ⇑ Tap below it to continue' : 'Drag above this line to aim ⇑ Swipe down then up here to swing';
       if (hint.textContent !== hintText) hint.textContent = hintText;
 
       if (state.overview) {
