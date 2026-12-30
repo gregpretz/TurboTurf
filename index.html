@@ -708,7 +708,7 @@
           <div class="stat-value" style="font-size: 16px;" id="hud-wind">6 MPH</div>
         </div>
       </div>
-      <button class="arcade-btn" id="btn-view" title="Change camera (C)">📷 Standard</button>
+      <button class="arcade-btn" id="btn-view" title="Change camera (C)">📷 STD</button>
       <button class="arcade-btn" id="btn-menu" aria-label="Menu">☰</button>
       <div id="hud-menu">
       <button class="arcade-btn" id="btn-mulligan" title="Replay last shot (1 per round in Casual mode)">Mulligan (1)</button>
@@ -8889,7 +8889,7 @@ stopMenuMusic() {
     const VIEWS = ['Standard', 'Close', 'High', 'Overhead', 'Side'];
     function setView(v) {
       state.view = VIEWS[v] ? v : 0;
-      document.getElementById('btn-view').textContent = '📷 ' + VIEWS[state.view];
+      document.getElementById('btn-view').textContent = '📷 ' + ({ Standard: 'STD', Overhead: 'OHEAD' }[VIEWS[state.view]] || VIEWS[state.view]);
       try { localStorage.setItem('turboTurfView', state.view); } catch {}
     }
 
@@ -9304,7 +9304,7 @@ stopMenuMusic() {
       }
 
       const lieEl = document.getElementById('hud-lie');
-      lieEl.textContent = state.lie;
+      lieEl.textContent = state.lie === 'FAIRWAY' ? 'FWAY' : state.lie;
       lieEl.className = `lie-badge lie-${state.lie}`;
 
       document.getElementById('hud-wind').textContent = `${state.windSpeed} MPH`;
