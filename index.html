@@ -647,6 +647,33 @@
     @media(max-width:700px){.settings-content{grid-template-columns:1fr}.game-title{font-size:clamp(27px,7vw,42px)}.lobby-section{padding:9px}}
 
     .commentator-select option { background: #173024; color: #fff; }
+  
+    /* Minimap on the left; on phones the whole top bar is one row */
+    #minimap-container{left:14px;right:auto}
+    @media (pointer:coarse),(max-width:800px),(max-height:500px){
+      #top-hud{flex-direction:row;align-items:stretch;gap:3px}
+      #top-hud>.hud-group{flex-wrap:nowrap}
+      #top-hud>.hud-group:first-child{flex:1;min-width:0}
+      #top-hud>.hud-group:last-child{flex:none}
+      #top-hud .stat-pill{min-width:0;padding:3px 1px}
+      #top-hud .lie-badge{font-size:9px;padding:1px 3px;letter-spacing:0}
+      #top-hud #wind-box{flex-direction:column;justify-content:center;gap:1px;padding:2px 3px;margin:0;min-width:44px}
+      #wind-box .stat-label{display:none}
+      #wind-box #hud-wind{font-size:11px!important}
+      #top-hud #wind-arrow-wrap{width:18px;height:18px}
+      #top-hud #btn-view{width:50px;padding:2px;font-size:9px;line-height:1.35;white-space:normal;letter-spacing:0}
+      #top-hud #btn-menu{width:34px;padding:0}
+      /* Six equal boxes (Hole, Par, Stroke, Lie, wind, camera); only the menu button is narrower.
+         Each group's basis covers its gaps and menu button, so the grow ratio 4:2 splits the rest evenly. */
+      #top-hud>.hud-group:first-child{flex:4 1 9px;min-width:0}
+      #top-hud>.hud-group:last-child{flex:2 1 40px;min-width:0}
+      #top-hud>.hud-group>.stat-pill,#top-hud>.hud-group:last-child>#btn-view{flex:1 1 0;width:auto;min-width:0;overflow:hidden}
+      #top-hud .stat-pill .stat-label{font-size:8px}
+      #top-hud .stat-pill .stat-value,#top-hud #wind-box #hud-wind{font-size:12px!important}
+      #top-hud .lie-badge{font-size:9px;padding:2px 2px}
+      #top-hud #btn-view{font-size:10px}
+      #minimap-container{left:calc(4px + env(safe-area-inset-left));right:auto;top:calc(58px + env(safe-area-inset-top))}
+    }
   </style>
 </head>
 <body>
