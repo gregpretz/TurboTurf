@@ -649,7 +649,7 @@
     /* During and after a round the scorecard shows as before */
     #course-info:not(.preview){border:0;background:none;overflow:visible}
     #course-info:not(.preview)>summary,#course-info:not(.preview)>#course-info-text{display:none}
-    .settings-actions{display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1}.settings-mini-btn{border:1px solid #779985;background:#173024;color:#e5f5e8;border-radius:8px;padding:7px 11px;font:800 10px 'Chakra Petch',sans-serif;cursor:pointer}.settings-summary{font-size:11px;color:#9fb8a6;margin:4px 0 0}
+    .settings-actions{display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1}.settings-mini-btn{border:1px solid #779985;background:#173024;color:#e5f5e8;border-radius:8px;padding:7px 11px;font:800 10px 'Chakra Petch',sans-serif;cursor:pointer}.{font-size:11px;color:#9fb8a6;margin:4px 0 0}
     .modal-card.is-scorecard #tee-setup-wrap,.modal-card.is-scorecard #mode-bar,.modal-card.is-scorecard #game-settings{display:none}
     @media(max-width:700px){.settings-content{grid-template-columns:1fr}.game-title{font-size:clamp(27px,7vw,42px)}.lobby-section{padding:9px}}
 
@@ -814,7 +814,7 @@
             <label class="setting-row"><span>Pro mode</span><select id="settings-pro"><option value="off">Off</option><option value="on">On</option></select></label>
             <label class="setting-row"><span>Golfer</span><select id="settings-gender"><option value="MALE">Male</option><option value="FEMALE">Female</option></select></label>
             <label class="setting-row"><span>Handedness</span><select id="settings-hand"><option value="RIGHT">Right</option><option value="LEFT">Left</option></select></label>
-            <p class="settings-summary">Casual / Tournament mode is selected above.</p>
+            <p class="settings-summary">*Pro Mode: Removes on course assistance, mulligan(s) & increases course difficulty.</p>
           </section>
           <section class="settings-group"><h3>Audio & Commentary</h3>
             <label class="setting-row"><span>Commentator</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta</option><option value="IRISH_DAVE">Irish Dave</option><option value="TIN_CUP">Tin Cup</option><option value="PLAYGROUND">Playground</option><option value="OFF">Off</option></select></label>
@@ -8119,7 +8119,7 @@ stopMenuMusic() {
 
     // Touch wording
     if (MOBILE) {
-      document.getElementById('modal-desc').textContent = 'Drag the upper screen to aim. In the lower area, swipe down for power, then up past your starting point to hit.';
+      document.getElementById('modal-desc').textContent = 'Drag the upper screen to aim. Long press fly-by button for birds-eye view. In the lower area, select clubs, shot shape & ball spin. Swipe down for power, then up past your starting point to swing. Fore!';
     }
     const swingHint = () => MOBILE ? 'Swipe low on screen' : 'Hold LMB & Pull Down';
 
