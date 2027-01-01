@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>TURBO TURF: ARCADE LINKS</title>
+  <title>TURBO TURF: ARCADE LINKS v1.9</title>
   <meta name="Gregs Golf Game" content="A 3D golf game with nine and 18-hole courses, playable by touch or mouse.">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -822,6 +822,7 @@
             <label class="setting-row"><span>Sound Effects</span><select id="settings-sfx"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta Jim</option><option value="IRISH_DAVE">Irish Davey</option><option value="TIN_CUP">Tin Gary</option><option value="PLAYGROUND">Playground</option></select></label>
             <label class="setting-row"><span>Voice Talent</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
+            <label class="setting-row"><span>Broadcast Lab (testing)</span><select id="settings-lab"><option value="off">Off</option><option value="on">On</option></select></label>
             <label class="setting-row"><span>Closed Captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2" selected>2 — Just Checking In</option><option value="3">3 — Conversationalist</option><option value="4">4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
             <label class="setting-row"><span>Broadcast Volume</span><input id="settings-voice-volume" type="range" min="0" max="100" value="96"><output id="settings-voice-volume-value">96%</output></label>
@@ -880,6 +881,21 @@
      * All physics, club distances, swing sensitivities, and surface rules live here.
      * 1 world unit = 1 yard (3 feet). Gravity = 10.73 yd/s^2 (32.2 ft/s^2).
      */
+    /* ------------------------------------------------------------------
+     * DEVELOPER SWITCH: Broadcast Lab (shot-corridor tests + live shot analysis)
+     *
+     *   false (default, for players)
+     *       "Broadcast Lab (testing)" is removed from Game Settings and the
+     *       Lab button never appears, even if it was switched on earlier.
+     *   true  (for testing)
+     *       The setting appears in Game Settings, Off until you turn it On.
+     *       The choice is remembered in localStorage 'turboTurfBroadcastLab'.
+     *
+     * To change it: edit the value below, save the file and reload the game.
+     * Used in installBroadcastLab().
+     * ------------------------------------------------------------------ */
+    const ENABLE_BROADCAST_LAB = false;
+
     const CONFIG = {
       WORLD: {
         GRAVITY: 10.73,          // yards / s^2 (exact 32.2 ft/s^2 scaled to yards)
@@ -2241,6 +2257,14 @@
           courseGroup.add(stake);
           if (i > 0) {
             const prev = pts[i - 1];
+            // Stakes skipped over turf leave gaps: never string rope across them
+            let crosses = Math.hypot(p.x - prev.x, p.z - prev.z) > 16 ||
+              distToSegmentSq(hole.pin.x, hole.pin.z, prev.x, prev.z, p.x, p.z) < (hole.greenRadius + 1) ** 2;
+            for (let k = 1; k < 8 && !crosses; k++) {
+              const sf = getTerrainData(prev.x + (p.x - prev.x) * k / 8, prev.z + (p.z - prev.z) * k / 8, holeIdx).surface;
+              crosses = sf === 'GREEN' || sf === 'FAIRWAY' || sf === 'TEE';
+            }
+            if (crosses) continue;
             ropeVerts.push(prev.x, prev.y + 0.78, prev.z, p.x, p.y + 0.78, p.z);
           }
         }
@@ -3549,6 +3573,7 @@
         driverHead: driverGroup,
         putterHead,
         applyAppearance,
+        shirtMat,
         followThroughTimer: 0
       };
     }
@@ -7665,6 +7690,7 @@
       speakingUntil: 0,
       lastEventAt: {},
       lastLineByEvent: {},
+      lastSpeaker: 'COLOR',
       duckTimer: null,
       captionTimer: null,
       lastHoleIntro: -1,
@@ -7758,21 +7784,178 @@
     COPY_BANK.PLAYGROUND.safe = [["BOOTH", "That is officially a golf shot."], ["BOOTH", "Nothing to frame, nothing to hide."], ["BOOTH", "The ball has moved. Progress!"]];
     COPY_BANK.PLAYGROUND.putt = [["BOOTH", "The hole politely declined."], ["BOOTH", "So close to being interesting."], ["BOOTH", "The ball went sightseeing past the cup."]];
 
+    Object.assign(COPY_BANK.AUGUSTA, { tee_par45: COPY_BANK.AUGUSTA.tee, tee_par3: [["BOOTH","A short hole at {dist} yards. Precision matters far more than power."],["COLOR","The {club} in hand for {dist} yards. Find the green, then think about birdie."],["BOOTH","{dist} yards to the flag. A measured swing is all this asks."],["COLOR","Short, yes, but this one punishes a careless strike."]], club_overkill: [["BOOTH","The {club} for only {dist} yards? The gallery behind the green may wish to move."],["COLOR","That is considerably more club than {dist} yards requires."],["BOOTH","An ambitious selection. The {club} could carry well past the target."],["COLOR","Jim, I believe he has packed for a much longer journey."]], club_underpowered: [["BOOTH","The {club} from {dist} yards will need a very generous bounce."],["COLOR","He is well short on club here, and he may not know it yet."],["BOOTH","{dist} yards, and the {club}. Optimism is a wonderful thing."],["COLOR","Jim, that one will require a second instalment."]] });
+    Object.assign(COPY_BANK.IRISH_DAVE, { tee_par45: COPY_BANK.IRISH_DAVE.tee, tee_par3: [["BOOTH","Only {dist} yards. Ah, keep it smooth and give the flag a fright."],["COLOR","The {club} for this little fella. No need for heroics."],["BOOTH","{dist} yards, lads. Short hole, long memory if you make a mess."],["COLOR","A dainty one. Land it soft and we’ll all be friends."]], club_overkill: [["BOOTH","The {club} for {dist} yards? Are you trying to reach the next county?"],["COLOR","Sweet mother, that’s a sledgehammer for a thumbtack."],["BOOTH","Somebody ring the village and tell them to duck."],["COLOR","That’s far too much club, so it is."]], club_underpowered: [["BOOTH","The {club} from {dist}? You’ll be needing sandwiches for the rest of the walk."],["COLOR","Ah, he’s brought a teaspoon to dig a ditch."],["BOOTH","That’s not getting there without a bus ticket."],["COLOR","God loves a trier, but that’s miles short of club."]] });
+    Object.assign(COPY_BANK.TIN_CUP, { tee_par45: COPY_BANK.TIN_CUP.tee, tee_par3: [["BOOTH","{dist} yards. Short hole, so quit thinkin’ and hit it close."],["COLOR","Got the {club}. Just stick it on the dance floor."],["BOOTH","Ain’t but {dist} yards. Don’t get cute now."],["COLOR","Little hole. Big ways to mess it up."]], club_overkill: [["BOOTH","The {club} from {dist}? Son, that’s huntin’ squirrels with a cannon."],["COLOR","That’s way too much stick for this yardage."],["BOOTH","Hope the folks behind the green got insurance."],["COLOR","He’s fixin’ to airmail this one to the parkin’ lot."]], club_underpowered: [["BOOTH","The {club} from {dist}? Hope you packed a lunch."],["COLOR","That’s bringin’ a pocketknife to a sword fight."],["BOOTH","Ain’t no way that gets home, partner."],["COLOR","Swing hard as you like, the math still says no."]] });
+    Object.assign(COPY_BANK.PLAYGROUND, { tee_par45: COPY_BANK.PLAYGROUND.tee, tee_par3: [["BOOTH","{dist} yards. A tiny hole with enormous opinions."],["COLOR","The {club} has been selected. The flag looks nervous."],["BOOTH","Short hole! Surely nothing silly can happen."],["COLOR","Only {dist} yards. Famous last words."]], club_overkill: [["BOOTH","The {club} for {dist} yards? Bold. Unhinged, but bold."],["COLOR","That is a rocket launch for a grocery run."],["BOOTH","Air traffic control has been notified."],["COLOR","The ball would like to know why it is going to space."]], club_underpowered: [["BOOTH","The {club} for {dist} yards? Adorable."],["COLOR","That is a garden hose against a volcano."],["BOOTH","The ball will arrive sometime next week."],["COLOR","Spoiler: it is not getting there."]] });
+
+    // ---- Situation-aware commentary ----
+    Object.assign(EVENT_PRIORITY, { tee_par3: EVENT_PRIORITY.tee, tee_par45: EVENT_PRIORITY.tee, club_overkill: 80, club_underpowered: 80 });
+    Object.assign(STINGER_CONFIG, { tee_par3: STINGER_CONFIG.tee, tee_par45: STINGER_CONFIG.tee, club_overkill: STINGER_CONFIG.wild, club_underpowered: STINGER_CONFIG.short });
+
+    for (const tone in COPY_BANK) Object.assign(COPY_BANK[tone], { wild_safe: [["BOOTH","Not the line he wanted, but it has finished safely."],["COLOR","He’ll take that. The swing was far worse than the result."],["BOOTH","A wayward strike, and no real damage done."],["COLOR","Don’t ask how. Just accept the gift."],["BOOTH","That started ugly and ended up perfectly playable."]], tree_hit: [["BOOTH","That one caught the tree on the way through."],["COLOR","Wood on ball. That is not the wood he wanted."],["BOOTH","A branch gets involved, and the ball changes its plans."],["COLOR","The tree wins that exchange."],["BOOTH","He found timber, and we all heard it."]] });
+    Object.assign(STINGER_CONFIG, { wild_safe: STINGER_CONFIG.safe || STINGER_CONFIG.par, tree_hit: STINGER_CONFIG.lip });
+    Object.assign(EVENT_PRIORITY, { wild_safe: 50, tree_hit: 70 });
+
+    // Spatial shot-corridor analysis: only hazards intersecting the ball-to-target
+    // segment are eligible for pre-shot commentary. Course terrain is stored as ellipses.
+    function segmentEllipseHit(a, b, e, pad = 0) {
+      if (!e || !Number.isFinite(e.x) || !Number.isFinite(e.z)) return false;
+      const rx = Math.max(0.1, (e.rx || 0) + pad), rz = Math.max(0.1, (e.rz || 0) + pad);
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const ax = (a.x - e.x) / rx, az = (a.z - e.z) / rz;
+      const vx = dx / rx, vz = dz / rz;
+      const A = vx * vx + vz * vz, B = 2 * (ax * vx + az * vz), C = ax * ax + az * az - 1;
+      if (C <= 0) return true;
+      if (A < 1e-9) return false;
+      const disc = B * B - 4 * A * C;
+      if (disc < 0) return false;
+      const root = Math.sqrt(disc), t1 = (-B - root) / (2 * A), t2 = (-B + root) / (2 * A);
+      return t2 >= 0.04 && t1 <= 0.96 && Math.max(t1, 0) <= Math.min(t2, 1);
+    }
+
+    function analyzeShotCorridor(from = state.ballPos, to = (COURSES[state.holeIndex] || {}).pin) {
+      const hole = COURSES[state.holeIndex] || {};
+      if (!from || !to) return { water: [], bunkers: [], trees: [], blocked: false, clear: true };
+      const water = (hole.waterZones || []).filter(z => segmentEllipseHit(from, to, z, 2));
+      const bunkers = (hole.bunkers || []).filter(z => segmentEllipseHit(from, to, z, 1.5));
+      // Tree canopies are approximated by a conservative ellipse around each tree.
+      const trees = (hole.trees || []).filter(t => segmentEllipseHit(from, to, { x:t.x, z:t.z, rx:5.2*(t.s||1), rz:5.2*(t.s||1) }, 1));
+      return { water, bunkers, trees, blocked: !!(water.length || bunkers.length || trees.length), clear: !(water.length || bunkers.length || trees.length) };
+    }
+
+    function terrainFits(event, text, sit = getSituationContext()) {
+      const has = re => re.test(text);
+      const tee = event.startsWith('tee'), from = broadcastState.fromLie;
+      const at = lie => !tee && (state.lie === lie || (event === 'recovery' && from === lie));
+      const corridor = sit.corridor || analyzeShotCorridor();
+      const treeWords = has(/\btrees?\b|\bwoods\b|forest|timber|branch|jungle(?! wedge)|squirrel/i);
+      const waterWords = has(/water|pond|\blake\b|splash|hazard|\bswim/i);
+      const sandWords = has(/bunker|\bsand\b(?! wedge)|beach|fried egg/i);
+      const roughWords = has(/\brough\b(?! day)|\bhay\b|tall grass|thick grass|long grass|cabbage|weeds/i);
+      // Penalty/outcome events are grounded in actual collision/lie telemetry;
+      // strategic pre-shot references require an obstacle in the shot corridor.
+      if (treeWords && !(state.shotHitTree || (event === 'recovery' && broadcastState.prevHitTree) || corridor.trees.length)) return false;
+      if (waterWords && !(event === 'water' || corridor.water.length)) return false;
+      if (sandWords && !(event === 'sand' || at('SAND') || corridor.bunkers.length)) return false;
+      if (roughWords && !(event === 'rough' || at('ROUGH'))) return false;
+      if (['power', 'approach'].includes(event) && has(/fairway|down the middle|right down/i)) return false;
+      if (['bomb', 'safe'].includes(event) && has(/fairway/i) && state.lie !== 'FAIRWAY') return false;
+      if (has(/missing the fairway|missed the fairway|adventure off the tee|where his (drive|tee shot) went/i) && !['ROUGH', 'SAND'].includes(broadcastState.teeLie)) return false;
+      return true;
+    }
+
+    // Runs the game's own club selector without disturbing the player's choice.
+    let optimalClubCache = { key: '', index: 0 };
+    function getOptimalClubIndex() {
+      const key = [state.holeIndex, state.ballPos.x.toFixed(1), state.ballPos.z.toFixed(1), state.lie, state.windSpeed, state.windDir, proMode].join('|');
+      if (optimalClubCache.key === key) return optimalClubCache.index;
+      const club = state.clubIndex, shot = shotSel;
+      autoSelectClub();
+      const best = state.clubIndex;
+      state.clubIndex = club; shotSel = shot;
+      optimalClubCache = { key, index: best };
+      return best;
+    }
+
+    // maxDist = the club's stock 100% yardage (targetYards).
+    function getSituationContext(shotClubIndex = state.clubIndex) {
+      const hole = COURSES[state.holeIndex] || {};
+      const info = i => ({ index: i, name: CONFIG.CLUBS[i].name, maxDist: CONFIG.CLUBS[i].targetYards, isPutter: !!CONFIG.CLUBS[i].isPutter });
+      const distanceToPin = Math.hypot((hole.pin?.x ?? 0) - state.ballPos.x, (hole.pin?.z ?? 0) - state.ballPos.z);
+      const corridor = analyzeShotCorridor(state.ballPos, hole.pin);
+      const lieFactor = state.lie === 'SAND' ? 0.72 : state.lie === 'ROUGH' ? 0.84 : 1;
+      const windAlong = Math.cos((state.windDir || 0) - (state.aimYaw || 0)) * (state.windSpeed || 0);
+      return {
+        holePar: hole.par || 4, strokeCount: state.stroke, distanceToPin, lie: state.lie,
+        selectedClub: info(shotClubIndex), optimalClub: info(getOptimalClubIndex()),
+        corridor, windAlong, lieFactor,
+        estimatedCarry: info(shotClubIndex).maxDist * lieFactor * (1 + windAlong * 0.006),
+        isPutting: state.lie === 'GREEN',
+        strategicLayupLikely: (hole.par || 4) === 5 && distanceToPin > 190 && info(shotClubIndex).maxDist < distanceToPin * 0.82
+      };
+    }
+
+    function getClubReaction(s, powerPct) {
+      const sel = s.selectedClub, opt = s.optimalClub;
+      if (sel.isPutter && s.lie === 'GREEN') return null;
+      // A wedge chip from just off the green is normal, so compare against at least the S-WEDGE.
+      const sensible = opt.isPutter ? CONFIG.CLUBS[CONFIG.CLUBS.length - 2].targetYards : opt.maxDist;
+      if (!sel.isPutter && sel.maxDist - s.distanceToPin >= 45 && sel.maxDist > sensible) return 'club_overkill';
+      // "Short" is measured against what was reachable, so par-5 second shots aren't mocked.
+      if (!s.strategicLayupLikely && powerPct >= 85 && Math.min(s.distanceToPin, opt.maxDist) - s.estimatedCarry >= 75) return 'club_underpowered';
+      return null;
+    }
+
+    // A line may only name a club that matches the shot being discussed.
+    function clubFits(event, text, c) {
+      const has = re => re.test(text);
+      const shot = c.shot, woods = [0, 1], irons = [2, 3, 4, 5];
+      const holed = ['ace', 'eagle', 'birdie', 'par', 'bogey', 'blowup'].includes(event);
+      const uses = list => list.includes(shot) || list.includes(c.next);
+      if (has(/\bdriver\b|big dog|big stick|\bdriv(e|es|ing)\b|\bdrove\b/i)) {
+        if (c.par === 3 || c.shortHole) return false;
+        const ref = holed ? c.teeClub : shot;
+        if (has(/\bdriver\b|big dog|big stick/i) ? ref !== 0 : !woods.includes(ref)) return false;
+      }
+      if (has(/(3|three)-wood|fairway wood/i) && !woods.includes(shot)) return false;
+      if (has(/hybrid/i)) return false;
+      if (has(/putter|flatstick/i)) {
+        if (has(/bring .*putter|putter .*(equation|away|trunk|boot)/i)) { if (shot === 8) return false; }
+        else if (shot !== 8 && c.lie !== 'GREEN') return false;
+      }
+      if (has(/sand wedge/i) ? !uses([7]) : has(/pitching wedge/i) ? !uses([6]) : has(/wedge/i) && !uses([6, 7])) return false;
+      const numbered = [[/\b(3|three)-iron/i, 2], [/\b(5|five)-iron/i, 3], [/\b(7|seven)-iron/i, 4], [/\b(9|nine)-iron/i, 5]];
+      if (numbered.some(([re, i]) => has(re) && !uses([i]))) return false;
+      if (has(/(?<!cast-)\birons?\b/i) && !has(/short iron instead/i) && !uses(irons)) return false;
+      return true;
+    }
+
+    // Factual line for when nothing in the persona bank fits the shot.
+    function telemetryFallback(event, v) {
+      const ft = `${v.remFt} ${v.remFt === 1 ? 'foot' : 'feet'}`;
+      if (['ace', 'eagle', 'birdie', 'par', 'bogey', 'blowup'].includes(event)) return ['BOOTH', `Holed out in ${v.strokes} at ${v.holeName}.`];
+      if (event.startsWith('tee')) return ['BOOTH', `Hole ${v.holeNum}, par ${v.par}. ${v.dist} yards to the flag.`];
+      if (event === 'water') return ['BOOTH', 'Into the water. That costs a penalty stroke.'];
+      if (event === 'ob') return ['BOOTH', 'Out of bounds. Stroke and distance.'];
+      if (['longputt', 'green', 'stiff', 'lip', 'short'].includes(event)) return ['BOOTH', `${ft} between the ball and the cup.`];
+      return ['BOOTH', `${v.dist} yards to the pin at ${v.holeName}.`];
+    }
+
     function formatBroadcastLine(event, ctx = {}) {
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
       const hole = COURSES[state.holeIndex] || {};
-      const club = CONFIG.CLUBS[state.clubIndex] || {};
+      const sit = getSituationContext(ctx.shotClub ?? state.clubIndex);
+      const club = sit.selectedClub;
       const toneBank = COPY_BANK[broadcastCfg.tone] || COPY_BANK.AUGUSTA;
       const pool = toneBank[event] || COPY_BANK.AUGUSTA[event] || [['BOOTH', 'Play continues.']];
       const hereFt = Math.hypot((hole.pin?.x ?? 0) - state.ballPos.x, (hole.pin?.z ?? 0) - state.ballPos.z) * 3;
-      const fit = { roundPos: getRoundPos(), fromTee: ctx.fromTee ?? (event === 'tee' || state.lie === 'TEE'), dir: ctx.dir, lie: state.lie, par: hole.par || 4, strokes: ctx.strokes ?? state.stroke, remFt: ctx.remFt ?? hereFt };
-      const fitting = pool.filter(([, txt]) => lineFits(event, txt, fit));
-      const usable = fitting.length ? fitting : pool;
-      const candidates = usable.filter(([, txt]) => txt !== broadcastState.lastLineByEvent[event]);
-      const [speaker, template] = (candidates.length ? candidates : usable)[
-        Math.floor(Math.random() * (candidates.length ? candidates.length : usable.length))
-      ];
-      broadcastState.lastLineByEvent[event] = template;
+      const fit = { roundPos: getRoundPos(), fromTee: ctx.fromTee ?? (event.startsWith('tee') || state.lie === 'TEE'), dir: ctx.dir, lie: ctx.lie ?? state.lie, par: hole.par || 4, strokes: ctx.strokes ?? state.stroke, remFt: ctx.remFt ?? hereFt };
+      Object.assign(fit, {
+        shot: club.index,
+        next: ctx.shotClub != null && !ctx.fromLaunch ? sit.optimalClub.index : club.index,
+        teeClub: broadcastState.teeClub?.hole === state.holeIndex ? broadcastState.teeClub.club : (event.startsWith('tee') ? club.index : null),
+        shortHole: (event.startsWith('tee') && sit.distanceToPin < 220)
+      });
+      const fitting = pool.filter(([, txt]) => lineFits(event, txt, fit) && clubFits(event, txt, fit) && terrainFits(event, txt, sit));
+      const usable = fitting.length ? fitting : [telemetryFallback(event, {
+        holeName: hole.name || 'this hole', holeNum: getRoundPos() + 1, par: hole.par || 4,
+        strokes: ctx.strokes ?? state.stroke,
+        dist: ctx.distYards ?? Math.round(hereFt / 3),
+        remFt: Math.max(1, Math.round(ctx.remFt ?? hereFt))
+      })];
+      // 5-shot history buffer: skip anything heard in the last five shots.
+      const shotNo = broadcastState.shotNo || 0;
+      const history = broadcastState.history = (broadcastState.history || []).filter(h => shotNo - h.shot < 5);
+      const heard = txt => history.map(h => h.text).lastIndexOf(txt);
+      let candidates = usable.filter(([, txt]) => heard(txt) < 0);
+      if (!candidates.length) candidates = [[...usable].sort((x, y) => heard(x[1]) - heard(y[1]))[0]];
+      // Alternate Booth and Color when the remaining lines allow it.
+      const other = candidates.filter(([sp]) => sp !== broadcastState.lastSpeaker);
+      const pickFrom = other.length ? other : candidates;
+      const [speaker, template] = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      broadcastState.lastSpeaker = speaker;
+      history.push({ shot: shotNo, text: template });
 
       const distToPin = Math.hypot((hole.pin?.x ?? 0) - state.ballPos.x, (hole.pin?.z ?? 0) - state.ballPos.z);
       const windSpeed = ctx.windSpeed ?? state.windSpeed;
@@ -7834,7 +8017,8 @@
         cap.appendChild(message);
         cap.classList.add('show');
         clearTimeout(broadcastState.captionTimer);
-        const duration = Math.min(7600, Math.max(3000, 1900 + line.length * 34));
+        const wordCount = line.trim().split(/\s+/).length;
+        const duration = Math.min(5800, Math.max(2400, 1400 + wordCount * 290));
         broadcastState.captionTimer = setTimeout(() => cap.classList.remove('show'), duration);
       }
       if (!broadcastCfg.voiceFallback || !window.speechSynthesis) return false;
@@ -7905,7 +8089,7 @@
 
     function interruptBroadcast(item) {
       if (!broadcastState.speaking || !broadcastState.activeItem) return false;
-      if (item.priority < 90) return false;
+      if (item.priority < 80 || item.priority <= (broadcastState.activeItem.priority ?? 0)) return false;
       clearTimeout(broadcastState.speechWatchdog);
       clearTimeout(broadcastState.speechStartTimer);
       broadcastState.speechStartTimer = null;
@@ -7921,7 +8105,7 @@
       const now = performance.now();
       const prio = EVENT_PRIORITY[event] ?? 30;
       const odds = CHAT_ODDS[broadcastCfg.chat];
-      const rate = (event === 'ace' || event === 'eagle') ? 1 : ['birdie', 'water', 'ob'].includes(event) ? odds[1] : odds[0];
+      const rate = (event === 'ace' || event === 'eagle') ? 1 : ['birdie', 'water', 'ob', 'club_overkill', 'club_underpowered'].includes(event) ? odds[1] : odds[0];
       if (Math.random() >= rate) return;
       const lastAt = broadcastState.lastEventAt[event] ?? 0;
       if (prio < 75 && now - lastAt < 2600) return;
@@ -7992,7 +8176,8 @@
       updateHUD();
       resetSwingMeterUI();
       saveRoundState();
-      commentate('tee');
+      const teeSit = getSituationContext();
+      commentate(teeSit.holePar === 3 || teeSit.distanceToPin < 220 ? 'tee_par3' : 'tee_par45');
     }
 
     function placePractice() {
@@ -8294,11 +8479,22 @@
       showCallout(label, subLabel);
       const launchHole = COURSES[state.holeIndex];
       const pinYds = Math.hypot(launchHole.pin.x - state.ballPos.x, launchHole.pin.z - state.ballPos.z);
-      if (CONFIG.CLUBS[state.clubIndex].isPutter) {
+      // New swing: drop stale chatter and remember what was hit off the tee.
+      broadcastState.shotNo = (broadcastState.shotNo || 0) + 1;
+      broadcastState.prevHitTree = !!state.shotHitTree;
+      state.shotHitTree = false;
+      broadcastState.fromLie = state.lie;
+      broadcastState.wild = false;
+      if (state.lie === 'TEE') broadcastState.teeLie = null;
+      broadcastState.queue = broadcastState.queue.filter(q => q.priority >= 85);
+      if (state.lie === 'TEE') broadcastState.teeClub = { hole: state.holeIndex, club: state.clubIndex };
+      const reaction = state.practice ? null : getClubReaction(getSituationContext(), displayPowerPct);
+      if (reaction) commentate(reaction, 1, { shotClub: state.clubIndex, fromLaunch: true });
+      else if (CONFIG.CLUBS[state.clubIndex].isPutter) {
         if (!state.practice && pinYds >= 8) commentate('longputt', 1, { remFt: Math.round(pinYds * 3) });
       }
       else if (isOverpower) commentate('power', 1, { powerPct: displayPowerPct });
-      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) commentate('wild', 1, { powerPct: displayPowerPct, dir: /SLICE|PUSH/.test(label) ? 'right' : 'left' });
+      else if (/SLICE|HOOK|PUSH|PULL/.test(label)) broadcastState.wild = { powerPct: displayPowerPct, dir: /SLICE|PUSH/.test(label) ? 'right' : 'left' };
       else if (!state.practice && pinYds >= 30 && pinYds <= 220 && (state.lie === 'FAIRWAY' || (state.lie === 'TEE' && launchHole.par === 3))) commentate('approach', 1);
       swingReadout.textContent = `${label} (${displayPowerPct}%)`;
       swingInstruction.textContent = 'Ball in flight...';
@@ -8624,11 +8820,12 @@
           if (dot < 0) {
             vel.x = (vel.x - 2 * dot * nx) * 0.45;
             vel.z = (vel.z - 2 * dot * nz) * 0.45;
-            if (!SIM) { sfx.playTreeHit(); spawnBurst(pos, 0x854d0e, 10, 4); }
+            if (!SIM) { state.shotHitTree = true; sfx.playTreeHit(); spawnBurst(pos, 0x854d0e, 10, 4); }
           }
         } else if (pos.y >= tree.canopyMinY && pos.y <= tree.canopyMaxY && distXZ < tree.canopyRadius) {
           // Leaves rustle & slow ball down realistically
           vel.multiplyScalar(Math.pow(0.18, dt));
+          if (!SIM) state.shotHitTree = true;
           if (!SIM && Math.random() < 0.12) {
             spawnBurst(pos, 0x22c55e, 4, 3);
             sfx.playLeaves();
@@ -8736,7 +8933,7 @@
         vel.x = (vx * c - vz * n) * 0.65;
         vel.z = (vx * n + vz * c) * 0.65;
         state.lipped = true;
-        if (!SIM) { showCallout('LIP OUT!', 'TOO MUCH PACE'); commentate('lip'); }
+        if (!SIM) { showCallout('LIP OUT!', 'TOO MUCH PACE'); commentate('lip', 1, { lie: 'GREEN', remFt: Math.max(1, Math.round(distToCup * 3)), strokes: state.stroke + 1 }); }
       }
       if (
         !FLAT && !state.lipped && distToCup <= CONFIG.WORLD.CUP_RADIUS &&
@@ -8793,12 +8990,16 @@
           const left = Math.hypot(pos.x - hole.pin.x, pos.z - hole.pin.z);
           const settleCtx = { distYards: shotDistYds, remFt: Math.max(1, Math.round(left * 3)) };
           settleCtx.fromTee = priorLie === 'TEE';
+          settleCtx.shotClub = state.clubIndex; // the club just hit, not the next one
+          if (priorLie === 'TEE') broadcastState.teeLie = state.lie;
           if (club.isPutter) {
             // Only call it short if the ball never got to the hole.
             const reached = (pos.x - hole.pin.x) * (hole.pin.x - state.shotStartPos.x) + (pos.z - hole.pin.z) * (hole.pin.z - state.shotStartPos.z);
             if (reached < 0) commentate('short', 1, settleCtx);
             else if (broadcastCfg.chat === 5) commentate('putt', 1, settleCtx);
           }
+          else if (broadcastState.wild) commentate(['FAIRWAY', 'GREEN'].includes(state.lie) ? 'wild_safe' : 'wild', 1, { ...settleCtx, ...broadcastState.wild });
+          else if (state.shotHitTree) commentate('tree_hit', 1, settleCtx);
           else if ((priorLie === 'SAND' || priorLie === 'ROUGH') && (state.lie === 'FAIRWAY' || state.lie === 'GREEN')) commentate('recovery', 1, settleCtx);
           else if (state.lie === 'GREEN') commentate(left <= 3 ? 'stiff' : 'green', 1, settleCtx);
           else if (state.lie === 'SAND') commentate('sand', 1, settleCtx);
@@ -8824,7 +9025,7 @@
       }
 
       showCallout(title, sub);
-      commentate(isWater ? 'water' : 'ob');
+      commentate(isWater ? 'water' : 'ob', 1, { fromTee: state.lie === 'TEE', lie: isWater ? 'WATER' : 'OB', strokes: state.stroke + 2 });
       state.stroke += 2; // 1 stroke played + 1 penalty stroke
       state.ballVel.set(0, 0, 0);
 
@@ -9980,6 +10181,71 @@
       renderer.render(scene, camera);
     }
 
+
+    // ---------------------------------------------------------------------
+    // BROADCAST INTELLIGENCE LAB: deterministic geometry tests + live readout
+    // ---------------------------------------------------------------------
+    (function installBroadcastLab() {
+      if (document.getElementById('broadcast-intel-lab')) return;
+      const style = document.createElement('style');
+      style.textContent = `
+        body:has(#tournament-leaderboard[style*="flex"]) #broadcast-intel-launch{visibility:hidden}
+        #broadcast-intel-launch{display:none;position:fixed;right:0;top:42%;z-index:1200;background:#172b3b;color:#fff;border:1px solid #5a8199;border-radius:10px;padding:10px 13px;font:700 12px system-ui;box-shadow:0 5px 22px #0006;cursor:pointer}
+        #broadcast-intel-lab{position:fixed;right:14px;bottom:58px;z-index:1201;width:min(440px,calc(100vw - 28px));max-height:min(70vh,620px);overflow:auto;background:#101d29;color:#eaf3f8;border:1px solid #52748a;border-radius:12px;padding:14px;box-shadow:0 12px 38px #0009;font:12px/1.45 system-ui;display:none}
+        #broadcast-intel-lab h3{font-size:15px;margin:0 0 8px}#broadcast-intel-lab button{background:#28485c;color:white;border:1px solid #63869a;border-radius:7px;padding:7px 10px;margin:4px 5px 7px 0;cursor:pointer}
+        #broadcast-intel-lab .bi-row{padding:6px 0;border-top:1px solid #29404e}#broadcast-intel-lab .pass{color:#7de0a2}#broadcast-intel-lab .fail{color:#ff9b91}#broadcast-intel-lab pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;color:#c5d8e4}
+      `;
+      document.head.appendChild(style);
+      const launch = document.createElement('button');
+      launch.id = 'broadcast-intel-launch'; launch.type = 'button'; launch.textContent = '🎙 Broadcast Lab';
+      const panel = document.createElement('section');
+      panel.id = 'broadcast-intel-lab';
+      panel.innerHTML = '<h3>Broadcast Intelligence Lab</h3><div>Shot-corridor geometry and live situation diagnostics.</div><button type="button" id="bi-run">Run 8 corridor tests</button><button type="button" id="bi-live">Analyze live shot</button><button type="button" id="bi-close">Close</button><div id="bi-results" aria-live="polite">Run the tests or inspect the current shot.</div>';
+      document.body.append(launch, panel);
+      // Gated by ENABLE_BROADCAST_LAB (see top of script). The button is display:none in CSS,
+      // so removing the settings row is all that's needed to keep the Lab out of the GUI.
+      if (!ENABLE_BROADCAST_LAB) {
+        document.getElementById('settings-lab').closest('label').remove();
+      } else {
+        const labSel = document.getElementById('settings-lab');
+        const showLab = on => { labSel.value = on ? 'on' : 'off'; launch.style.display = on ? 'block' : 'none'; if (!on) panel.style.display = 'none';
+          try { localStorage.setItem('turboTurfBroadcastLab', on ? 'on' : 'off'); } catch {} };
+        let saved = false; try { saved = localStorage.getItem('turboTurfBroadcastLab') === 'on'; } catch {}
+        showLab(saved);
+        labSel.addEventListener('change', () => showLab(labSel.value === 'on'));
+        document.getElementById('settings-reset').addEventListener('click', () => showLab(false));
+      }
+      launch.addEventListener('click', () => { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; });
+      panel.querySelector('#bi-close').addEventListener('click', () => { panel.style.display = 'none'; });
+      panel.querySelector('#bi-run').addEventListener('click', () => {
+        const a = {x:0,z:0}, b = {x:100,z:0};
+        const cases = [
+          ['Water centered in path', {x:50,z:0,rx:8,rz:8}, true],
+          ['Bunker centered in path', {x:72,z:0,rx:5,rz:7}, true],
+          ['Hazard behind target', {x:115,z:0,rx:8,rz:8}, false],
+          ['Hazard well off line', {x:50,z:24,rx:6,rz:6}, false],
+          ['Tree canopy intersects path', {x:30,z:0,rx:4,rz:4}, true],
+          ['Near miss outside corridor', {x:50,z:12,rx:4,rz:4}, false],
+          ['Hazard at start of shot', {x:2,z:0,rx:5,rz:5}, true],
+          ['Hazard beyond intended landing', {x:108,z:0,rx:5,rz:5}, false]
+        ];
+        let passed = 0;
+        const rows = cases.map(([name, ellipse, expected]) => {
+          const actual = segmentEllipseHit(a, b, ellipse, 0), ok = actual === expected;
+          if (ok) passed++;
+          return `<div class="bi-row"><b class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</b> — ${name}<br><span>Expected ${expected ? 'intersection' : 'clear'}; got ${actual ? 'intersection' : 'clear'}.</span></div>`;
+        });
+        panel.querySelector('#bi-results').innerHTML = `<b>${passed}/8 tests passed</b>` + rows.join('');
+      });
+      panel.querySelector('#bi-live').addEventListener('click', () => {
+        try {
+          const s = getSituationContext(), c = s.corridor || analyzeShotCorridor();
+          const fmt = arr => arr.length ? `${arr.length} detected` : 'none';
+          panel.querySelector('#bi-results').innerHTML = `<b>Live shot analysis</b><pre>Lie: ${s.lie}\nDistance to pin: ${Math.round(s.distanceToPin)} yd\nSelected club: ${s.selectedClub.name}\nEstimated carry: ${Math.round(s.estimatedCarry)} yd\nWind along shot: ${s.windAlong.toFixed(1)}\nWater in corridor: ${fmt(c.water)}\nBunkers in corridor: ${fmt(c.bunkers)}\nTrees in corridor: ${fmt(c.trees)}\nCorridor: ${c.blocked ? 'OBSTRUCTED / HAZARD PRESENT' : 'CLEAR'}</pre>`;
+        } catch (err) { panel.querySelector('#bi-results').textContent = 'Live analysis unavailable: ' + (err && err.message ? err.message : String(err)); }
+      });
+    })();
+
     // Initialize course preview & open title scorecard
     applyGraphics();
     const initHoleIndex = COURSE_PACKS[0].indices[0];
@@ -9996,5 +10262,291 @@
     lastFrameTime = performance.now();
     requestAnimationFrame(gameLoop);
   </script>
+<style>
+#tm-shield{display:none;position:fixed;inset:0;z-index:40;touch-action:none}
+#tm-shield button{position:absolute;right:16px;bottom:16px;padding:10px 14px;background:#08101e;color:#fff;border:1px solid #38bdf8;border-radius:6px}
+#tm-badge{position:fixed;left:10px;top:96px;z-index:30;background:#08101ee8;color:#fff;border-left:3px solid #facc15;padding:6px 10px;font-size:12px;pointer-events:none}
+#tournament-leaderboard{display:none;position:fixed;inset:0;z-index:1000;flex-direction:column;background:#08101e;color:#fff;font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#tournament-leaderboard header{padding:10px 14px;border-bottom:2px solid #facc15}
+#tournament-leaderboard h2{display:inline;margin-right:8px;text-transform:uppercase}
+#tournament-leaderboard em{background:#facc15;color:#08101e;padding:2px 8px;font-style:normal;font-weight:700}
+#tournament-leaderboard p{margin:6px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:12px}
+#tournament-leaderboard button{background:#111e36;color:#fff;border:1px solid #334766;padding:7px 12px;border-radius:4px;margin:2px;cursor:pointer}
+#tournament-leaderboard .sel,#tournament-leaderboard .cta{background:#facc15;color:#08101e;font-weight:700}
+#tournament-leaderboard .cta{margin:8px 14px;padding:12px}
+#tournament-leaderboard .scroll{flex:1;overflow:auto}
+#tournament-leaderboard table{width:100%;min-width:620px;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+#tournament-leaderboard th,#tournament-leaderboard td{padding:7px 8px;text-align:center;background:#0d172a;border-bottom:1px solid #24344f}
+#tournament-leaderboard th{position:sticky;top:0;z-index:3;color:#facc15}
+#tournament-leaderboard tr:nth-child(even) td{background:#111e36}
+#tournament-leaderboard td:nth-child(-n+2),#tournament-leaderboard th:nth-child(-n+2){position:sticky;left:0;z-index:2;width:48px;min-width:48px}
+#tournament-leaderboard td:nth-child(2),#tournament-leaderboard th:nth-child(2){left:64px;text-align:left;width:auto;white-space:nowrap}
+#tournament-leaderboard th:nth-child(-n+2){z-index:4}
+#tournament-leaderboard tr.lead td:first-child{box-shadow:inset 4px 0 #facc15;color:#facc15;font-weight:700}
+#tournament-leaderboard tr.me td{background:#3a3a24;border-block:1px solid #facc15}
+#tournament-leaderboard tr.mate td{background:#123653}
+#tournament-leaderboard .r{color:#f87171;font-weight:700}
+#tournament-leaderboard u{text-decoration:none;font-size:10px;border:1px solid #64748b;padding:1px 3px;margin-right:6px}
+#tournament-leaderboard s{text-decoration:none;font-size:11px;color:#38bdf8}
+#tournament-leaderboard .mini div{display:flex;gap:4px;position:sticky;left:0}
+#tournament-leaderboard .mini i{font-style:normal;display:grid;justify-items:center;width:26px}
+#tournament-leaderboard .bird{border:1px solid #f87171;border-radius:50%;width:20px}
+#tournament-leaderboard .bog{border:1px solid #fff;width:20px}
+#tournament-leaderboard .amb{color:#fbbf24}
+#tournament-leaderboard .mode,#tournament-leaderboard .tag{border:1px solid #38bdf8;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700}
+#tournament-leaderboard .end{color:#facc15;font-weight:700;margin:6px 0}
+</style>
+<script>
+(()=>{
+const KEY='turboTurfTourney_v1',$=id=>document.getElementById(id),P2={name:'Liam Vance',c:'AUS'};
+let T=null,wait=0,last=0,filter='all',open=null,cta=null;
+const on=()=>state.tournamentMode&&!state.practice&&T;
+const R=CONFIG.WORLD.BALL_RADIUS,rnd=a=>a[Math.random()*a.length|0],gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.15;
+const fmt=n=>n>0?'+'+n:n<0?''+n:'E',sum=a=>a.reduce((x,y)=>x+(y||0),0);
+const pars=()=>state.activeHoleIndices.map(i=>COURSES[i].par);
+const dist=p=>{const h=COURSES[state.holeIndex].pin;return Math.hypot(h.x-p.x,h.z-p.z)};
+const snap=()=>({pos:state.ballPos.toArray(),safe:state.lastSafePos.toArray(),stroke:state.stroke,lie:state.lie,done:false});
+
+function getTournamentConfig(pro){return pro?
+ {pro,label:'PRO TOUR',events:['TOUR CHAMPIONSHIP','OPEN INVITATIONAL','MASTERS FINALE'],size:70,skill:[.82,1.12],you:[-3,-2],p2:[-2,-2],p2Skill:1.02,yaw:.028,pace:.035,putt:.028,puttPace:.035,wind:1,chunk:0,push:0,tense:1.08}:
+ {pro,label:'AMATEUR / CLUB',events:['MEMBER-GUEST INVITATIONAL','CITY AMATEUR CLASSIC','CLUB CHAMPIONSHIP'],size:54,skill:[.68,.92],you:[1,1],p2:[1,2],p2Skill:.8,yaw:.042,pace:.06,putt:.045,puttPace:.09,wind:.55,chunk:.22,push:.22,tense:1.25}}
+const cfg=()=>getTournamentConfig(T.pro);
+const streak=g=>{let m=0;const p=pars();for(let i=g.h.length-1;i>=0;i--){const d=Math.sign(g.h[i]-p[i]);if(!d||(m&&Math.sign(m)!==-d))break;m-=d}return m};
+function makeField(C0){
+ const F='Marcus Diego Viktor Sean Kenji Min-jun Oliver Ethan Ruan Mateo Lars Cal Rory Hugo Theo Brody Anders'.split(' '),
+ L='Hale Ortega Strand Byrne Sato Park Whitlock Moreau Botha Reyes Lindqvist Mercer Doyle Quinn Nakamura Ellison Voss'.split(' '),
+ C='USA ESP NOR IRL AUS JPN KOR GBR CAN RSA'.split(' '),used=new Set([P2.name]);
+ const g=(name,country,skill,[r1,r2],x)=>({name,country,skill,r1,r2,h:[],lead:0,...x});
+ const a=[g('You','USA',C0.pro?1:.8,C0.you,{user:1,hcp:10}),g(P2.name,P2.c,C0.p2Skill,C0.p2,{partner:1,hcp:9})];
+ while(a.length<C0.size){const n=rnd(F)+' '+rnd(L);if(used.has(n))continue;used.add(n);
+  const s=C0.skill[0]+Math.random()*(C0.skill[1]-C0.skill[0]);
+  const r=()=>C0.pro?-Math.min(5,Math.max(0,Math.round((s-.82)*10+Math.random()*3))):Math.max(-2,Math.min(4,Math.round(1.2+(.8-s)*12+gauss()*1.4)));
+  let r1=r(),r2=r();if(C0.pro&&!r1&&!r2)r2=-1;
+  a.push(g(n,rnd(C),s,[r1,r2],{lead:a.length%4,hcp:Math.max(0,Math.round((.94-s)*60+gauss()*2))}));}
+ return a;
+}
+function newT(){const pro=proMode;return{pro,net:false,event:rnd(getTournamentConfig(pro).events),field:makeField(getTournamentConfig(pro)),honor:'u',who:'u'}}
+function advance(done){
+ const n=state.activeHoleIndices.length,C0=cfg();
+ T.field.forEach(g=>{if(g.user||g.partner)return;
+  while(g.h.length<Math.min(n,done+g.lead)){const H=COURSES[state.activeHoleIndices[g.h.length]],w=H.waterZones.length?1:0,x=Math.random(),m=streak(g),k=g.skill;
+   const eg=H.par===5?(C0.pro?.035:.006)*k:.002;
+   let bd=C0.pro?(H.par===5?.3:.17)*k**3:(H.par===5?.17:.11)*(k/.8)**3,
+    db=C0.pro?.015+w*.035:.035*(.8/k)**3+w*.025,bg=C0.pro?.15/k**2+w*.04:.19*(.8/k)**2+w*.03;
+   if(m>=2)bd*=1.15;if(m<=-2)bg*=C0.tense;
+   g.h.push(H.par+(x<eg?-2:x<eg+bd?-1:x<eg+bd+db?2:x<eg+bd+db+bg?1:0));}});
+}
+function board(net){
+ const p=pars();
+ const a=T.field.map(g=>{const s=sum(g.h),th=g.h.length,today=s-sum(p.slice(0,th))-(net?Math.round((g.hcp||0)*th/18):0);
+  return{g,today,total:g.r1+g.r2+today,tot:2*sum(p)+g.r1+g.r2+s}}).sort((x,y)=>x.total-y.total||x.today-y.today);
+ a.forEach((e,i)=>{e.rank=i&&a[i-1].total===e.total?a[i-1].rank:i+1});
+ a.forEach(e=>e.pos=(a.filter(o=>o.rank===e.rank).length>1?'T':'')+e.rank);
+ return a;
+}
+function getMatchSituation(who='u'){
+ const b=board(),i=getRoundPos(),n=state.activeHoleIndices.length,k=who==='u'?0:1,g=T.field[k];
+ const me=b.find(e=>e.g===g),opp=b.find(e=>e.g===T.field[1-k]),left=n-i,behind=me.total-b[0].total,
+  margin=behind?0:(b.find(e=>e!==me).total-me.total),m=streak(g),closing=left<=3,down=me.total-opp.total;
+ const protect=left<=5&&!behind&&margin>0,chase=closing&&(behind>=2||down>=2);
+ const tags=[closing&&'CLOSING STRETCH',protect&&'PROTECTING LEAD',chase&&'CHASING',!protect&&left<=9&&behind<=3&&'IN THE HUNT',m>=2&&'MOVING ↑',m<=-2&&'SURVIVAL MODE'].filter(Boolean);
+ const W=x=>['ZERO','ONE','TWO','THREE','FOUR','FIVE'][x]||x;
+ const line=closing&&behind>0&&behind<=5?`${W(behind)} BACK WITH ${W(left)} TO PLAY`:protect?`${W(margin)} CLEAR WITH ${W(left)} TO PLAY`:m>=2?'BACK-TO-BACK BIRDIES':m<=-2?'NEEDS TO STOP THE BLEEDING':'';
+ return{left,back9:i>=9,closing,behind,margin,m,down,protect,chase,tags,line,pos:me.pos,yards:dist(state.ballPos),lie:state.lie,wind:state.windSpeed};
+}
+
+/* ---- balls, turns ---- */
+const rest=new THREE.Mesh(ballGeo,ballMat.clone());rest.castShadow=true;rest.visible=false;scene.add(rest);
+const yellow=ballMat.clone();yellow.color.setHex(0xe8ff3a);
+function store(){const s=T[T.who];Object.assign(s,snap(),{done:s.done})}
+function use(who){
+ store();T.who=who;const s=T[who],o=T[who==='u'?'p':'u'];
+ state.ballPos.fromArray(s.pos);state.lastSafePos.fromArray(s.safe);state.shotStartPos.fromArray(s.pos);state.lastDry.fromArray(s.pos);
+ state.ballVel.set(0,0,0);state.stroke=s.stroke;state.lie=s.lie;
+ ballMesh.position.copy(state.ballPos);ballMesh.material=who==='p'?yellow:ballMat;
+ rest.material.color.setHex(who==='p'?0xffffff:0xe8ff3a);rest.position.fromArray(o.pos);rest.visible=!o.done&&o.stroke>1&&o.lie!=='GREEN';
+ golfer.applyAppearance(who==='p'?'MALE':state.gender);
+ if(who==='p')golfer.shirtMat.color.setHex(0x0284c7).convertSRGBToLinear();
+ resetBallTrail();
+}
+const shield=document.createElement('div');shield.id='tm-shield';shield.innerHTML='<button>Shot speed 1x</button>';document.body.appendChild(shield);
+shield.firstChild.onclick=()=>{T.fast=!T.fast;shield.firstChild.textContent='Shot speed '+(T.fast?'2x':'1x')};
+const lock=v=>shield.style.display=v?'block':'none';
+
+function nextTurn(){
+ const t=T,{u,p}=t;t.pending=false;t.between=false;store();
+ if(u.done&&p.done)return finishHole();
+ let w=u.done?'p':p.done?'u':null;
+ if(!w){const a=u.stroke===1,b=p.stroke===1;
+  w=a&&b?t.honor:a?'u':b?'p':dist({x:u.pos[0],z:u.pos[2]})>=dist({x:p.pos[0],z:p.pos[2]})?'u':'p';}
+ use(w);aimAtPin();autoSelectClub();state.phase='AIMING';resetSwingMeterUI();updateHUD();saveRoundState();
+ lock(w==='p');
+ if(w==='p'){state.phase='SWINGING';setTimeout(()=>{if(T===t&&on())aiShot()},500);}
+ else{const S=getMatchSituation();showCallout('YOUR SHOT',S.line||S.tags[0]||`STROKE ${state.stroke}`);}
+}
+function aiShot(){
+ const t=T,h=COURSES[state.holeIndex],club=CONFIG.CLUBS[state.clubIndex],from=state.ballPos.clone();
+ let tg=club.isPutter?h.pin:getTargetAimPoint(h,dist(from));
+ const C0=cfg(),S=getMatchSituation('p'),d0=dist(from),safe=!club.isPutter&&S.protect&&(C0.pro||Math.random()<.5);
+ t.note='';
+ if(!club.isPutter&&d0<=210){
+  const c=h.spine[h.spine.length-1],w=h.waterZones.find(w=>Math.hypot((h.pin.x-w.x)/(w.rx+12),(h.pin.z-w.z)/(w.rz+12))<1);
+  let x=h.pin.x,z=h.pin.z;
+  if(!S.chase&&(safe||(C0.pro&&w))){x=(x+c.x)/2;z=(z+c.z)/2;if(w){const l=Math.hypot(x-w.x,z-w.z)||1;x+=(x-w.x)/l*6;z+=(z-w.z)/l*6}}
+  tg={x,z};
+  if(safe)showCallout(P2.name.toUpperCase(),'PLAYING SAFE TO THE FAT PART OF THE GREEN');
+  else if(S.chase)showCallout(P2.name.toUpperCase(),'FIRING AT THE FLAG');
+ }
+ const wind0=state.windSpeed;state.windSpeed=wind0*C0.wind;
+ state.phase='AIMING';
+ let yaw=Math.atan2(from.x-tg.x,from.z-tg.z),best={s:1e9,p:.6};
+ const tryP=p=>{const r=simulateShot(state.clubIndex,yaw,p),sf=getTerrainData(r.end.x,r.end.z,state.holeIndex).surface,s=Math.hypot(r.end.x-tg.x,r.end.z-tg.z)+(r.penalty?500:0)+((C0.pro||safe)&&!S.chase&&(sf==='BUNKER'||sf==='ROUGH')?15:0);if(s<best.s)best={s,p,r}};
+ for(let p=.08;p<=1.09;p+=.1)tryP(p);
+ for(const d of[.05,.025,.012]){const c=best.p;tryP(c-d);tryP(c+d)}
+ if(best.r&&!best.r.penalty){const e=best.r.end;let d=Math.atan2(from.x-e.x,from.z-e.z)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.3)yaw-=d;}
+ state.windSpeed=wind0;
+ const putt=club.isPutter,tense=S.m<=-2?C0.tense:S.m>=2?.9:1,k=tense*(putt&&C0.pro&&d0<=4?.4:1);
+ let power=best.p*(1+gauss()*(putt?C0.puttPace*.5:C0.pace)*k),off=gauss()*(putt?C0.putt*.4:C0.yaw)*k;
+ if(putt&&d0>8)power*=C0.pro?.98:1;
+ if(!putt&&state.stroke===1&&Math.random()<C0.push){const v=Math.random()<.5?-1:1;off+=v*.065;t.note=v>0?'PULLED IT':'PUSHED IT';}
+ if(!putt&&(state.lie==='ROUGH'||state.lie==='BUNKER')&&Math.random()<C0.chunk){power*=.62;t.note='CHUNKED IT';}
+ if(putt&&d0>7)t.lag=1;else t.lag=0;
+ power=Math.max(.05,power);
+ state.aimYaw=yaw+off;state.phase='SWINGING';
+ const t0=performance.now();
+ (function coil(){
+  if(T!==t||!on())return;
+  const q=Math.min(1,(performance.now()-t0)/(t.fast?400:800));
+  swingTracker.maxPullPx=q*Math.min(1,power)*CONFIG.SWING.BACKSWING_100_PX;
+  if(q<1)return requestAnimationFrame(coil);
+  swingTracker.maxPullPx=0;state.shotStartPos.copy(from);state.lastSafePos.copy(from);state.lastDry.copy(from);
+  state.firstBouncePos=null;state.slow=0;state.shotTimer=0;state.lipped=false;state.landed=false;state.shotLie=state.lie;
+  state.ballVel.copy(launchVelocity(club,state.aimYaw,power,state.lie));
+  state.ballSpin={backspin:shotBackspin(club,state.lie)*Math.min(1,power),sidespin:club.isPutter?0:shotSidespin(state.lie)*power};
+  state.phase='FLIGHT';golfer.followThroughTimer=2.2;resetBallTrail();sfx.playSwing(Math.round(power*100),club,state.lie);sfx.startFlightSound();
+ })();
+}
+const cheer=()=>galleryCheerUntil=performance.now()*.001+3.2;
+function shotEnded(){
+ const t=T,s=t[t.who],name=t.who==='p'?P2.name.toUpperCase():'YOU';
+ store();lock(true);
+ if(!s.done){const ft=Math.round(dist(state.ballPos)*3);
+  if(state.lie==='GREEN'&&ft<=10)cheer();
+  if(t.who==='p')showCallout(`${name} • ${state.lie==='GREEN'?ft+' FT':Math.round(ft/3)+' YD'}`,t.note||(t.lag&&ft<=4?'GOOD LAG':state.lie==='GREEN'?'ON THE GREEN':'LYING IN THE '+state.lie));}
+ setTimeout(()=>{if(T===t&&on())nextTurn()},t.fast?900:1800);
+}
+const holeOut0=handleHoleOut;
+handleHoleOut=function(){
+ if(!on())return holeOut0();
+ sfx.stopFlightSound();
+ const h=COURSES[state.holeIndex],s=T[T.who],n=state.stroke,d=n-h.par,y=getTerrainData(h.pin.x,h.pin.z,state.holeIndex).height;
+ state.ballPos.set(h.pin.x,y-.06,h.pin.z);state.ballVel.set(0,0,0);ballMesh.position.copy(state.ballPos);
+ s.done=true;s.score=n;state.phase='HOLE_OUT';
+ if(T.who==='u')state.scores[getRoundPos()]=n;
+ const g=T.field[T.who==='u'?0:1];g.h[getRoundPos()]=n;
+ sfx.playCupDrop(n===1?'ACE':d<=-2?'EAGLE':false);if(d<0)cheer();
+ const b=board(),me=b.find(e=>e.g===g),name=T.who==='u'?'YOU':g.name.toUpperCase();
+ showCallout(d<0&&me.rank===1?`${name==='YOU'?'YOU':name} ${me.pos==='1'?'LEAD':'TIED FOR THE LEAD'} AT ${fmt(me.total)}!`:`${name}: ${n===1?'ACE':['EAGLE','BIRDIE','PAR','BOGEY','DOUBLE'][d+2]||fmt(d)}`,[d===1&&!T.pro?'SAVED BOGEY':`HOLED IN ${n}`,streak(g)>=2?'BACK-TO-BACK BIRDIES':''].filter(Boolean).join(' · '));
+ if(T.who==='u')commentate(n===1?'ace':d<=-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':'blowup',1,{strokes:n,scoreRel:d});
+};
+function finishHole(){
+ const i=getRoundPos(),n=state.activeHoleIndices.length,{u,p}=T;
+ if(p.score<u.score)T.honor='p';else if(u.score<p.score)T.honor='u';
+ advance(i+1);state.phase='HOLE_OUT';lock(false);
+ if(i<n-1){saveRoundState();show({label:'Next hole',fn:()=>loadHole(state.activeHoleIndices[i+1])});}
+ else{state.phase='ROUND_END';clearSavedRound();localStorage.removeItem(KEY);show({label:'View scorecard',fn:()=>openScorecardModal(true)});}
+}
+
+/* ---- leaderboard ---- */
+const el=document.createElement('div');el.id='tournament-leaderboard';document.body.appendChild(el);
+function show(c){
+ if(!T)return;cta=c||{label:'Resume play',fn:()=>{}};el.style.display='flex';draw();
+ el.querySelector('tr.me')?.scrollIntoView({block:'center'});
+}
+function draw(){
+ const net=!T.pro&&T.net,S=getMatchSituation(),b=board(net),me=b.find(e=>e.g.user),pt=b.find(e=>e.g.partner),pack=COURSE_PACKS[state.coursePackIndex],p=pars(),H=COURSES[state.holeIndex];
+ const nm=(pack.name||'Turbo Turf').replace(/\s+(GC|CC|Golf Club|Golf Links|Links)$/i,'');
+ const title=nm+(/beach/i.test(nm)?' Invitational':/nelly/i.test(nm)?' Open':' Championship');
+ const yds=Math.round(state.activeHoleIndices.reduce((a,i)=>a+COURSES[i].spine.slice(1).reduce((s,q,j)=>s+Math.hypot(q.x-COURSES[i].spine[j].x,q.z-COURSES[i].spine[j].z),0),0));
+ const col=n=>n<0?'r':!T.pro&&n>=6?'amb':'';
+ const pill=(l,e)=>`<span>${l}: ${e.pos} (${fmt(e.total)}) thru ${e.g.h.length}</span>`;
+ const list=b.filter(e=>filter==='top'?e.rank<=15:filter==='pair'?e.g.user||e.g.partner||Math.abs(e.rank-me.rank)<=3:true);
+ let end='';
+ if(state.phase==='ROUND_END'){const pts=me.rank===1?500:Math.max(5,Math.round(300/me.rank**.7));
+  end=`<div class="end">${me.rank===1?'🏆 Champion':'🏅 Finished '+me.pos} · ${pts} Tour Cup points<br>${me.total<pt.total?`You (${fmt(me.total)}) def. ${P2.name} (${fmt(pt.total)})`:me.total>pt.total?`${P2.name} (${fmt(pt.total)}) def. you (${fmt(me.total)})`:`You and ${P2.name} tied at ${fmt(me.total)}`}</div>`;}
+ const mini=g=>`<tr class="mini"><td colspan="9"><div>${p.map((par,i)=>{const s=g.h[i],d=s-par;return`<i><small>${i+1}</small><b class="${d<0?'bird':d>0?'bog':''}">${s||'·'}</b></i>`}).join('')}</div></td></tr>`;
+ el.innerHTML=`<header><h2>${T.event||title}</h2><em>Round 3</em> <span class="mode">${cfg().label}</span>
+ <p class="tick">${nm} · ${b[1].total===b[0].total?'Tied at the top at '+fmt(b[0].total):(b[0].g.user?'You lead':b[0].g.name+' leads')+' by '+(b[1].total-b[0].total)} · ${S.left} to play ${S.tags.map(x=>`<span class="tag">${x}</span>`).join('')}</p><p>Par ${sum(p)} · ${yds} yd · Wind ${Math.round(state.windSpeed)} mph · Hole ${getRoundPos()+1} (par ${H.par})</p>
+ <p>${pill('You',me)}${pill('Partner',pt)}<span>${me.total===b[0].total?'Sharing or holding the lead':me.total-b[0].total+' behind the leader'}</span></p>${end}
+ <nav>${[['all',`Full field (${T.field.length})`],['top','Top 15 & ties'],['pair','My pairing & rivals']].map(([k,l])=>`<button data-f="${k}" class="${filter===k?'sel':''}">${l}</button>`).join('')}<button data-jump>Jump to my position</button>${T.pro?'':`<button data-net>Scoring: ${net?'Net':'Gross'}</button>`}</nav></header>
+ <div class="scroll"><table><tr>${'Pos Player Total Thru Today R1 R2 R3 Tot'.split(' ').map(x=>`<th>${x}</th>`).join('')}</tr>${list.map(e=>{const g=e.g,k=b.indexOf(e),th=g.h.length;
+  return`<tr data-i="${T.field.indexOf(g)}" class="${g.user?'me':g.partner?'mate':''} ${e.rank===1?'lead':''}"><td>${e.pos}</td><td><u>${g.country}</u>${g.name}${g.partner?' <s>Pairing</s>':''}${!T.pro&&(g.partner||net)?` <small>HCP ${g.hcp}</small>`:''}${th&&g.h[th-1]!==p[th-1]?(g.h[th-1]<p[th-1]?' <span class="r">▲</span>':' <span>▼</span>'):''}</td><td class="${col(e.total)}">${fmt(e.total)}</td><td>${th===p.length?'F':th||'-'}</td><td class="${col(e.today)}">${fmt(e.today)}</td><td>${sum(p)+g.r1}</td><td>${sum(p)+g.r2}</td><td>${sum(g.h)||'-'}</td><td>${e.tot}</td></tr>${open===T.field.indexOf(g)?mini(g):''}`}).join('')}</table></div>
+ <button class="cta">${cta.label}</button>`;
+}
+el.onclick=e=>{const f=e.target.closest('[data-f]'),r=e.target.closest('tr[data-i]');
+ if(e.target.closest('.cta')){el.style.display='none';cta.fn();return}
+ if(e.target.closest('[data-jump]')){filter='all';draw();el.querySelector('tr.me').scrollIntoView({block:'center'});return}
+ if(e.target.closest('[data-net]'))T.net=!T.net,saveRoundState();else if(f)filter=f.dataset.f;else if(r)open=open==r.dataset.i?null:+r.dataset.i;else return;
+ const y=el.querySelector('.scroll').scrollTop;draw();el.querySelector('.scroll').scrollTop=y;};
+
+/* ---- HUD + hooks ---- */
+const btn=document.createElement('button');btn.className='arcade-btn';btn.textContent='Leaderboard';btn.title='Leaderboard (L)';$('btn-scorecard').after(btn);btn.onclick=()=>on()&&show();
+const badge=document.createElement('div');badge.id='tm-badge';$('top-hud').appendChild(badge);
+addEventListener('keydown',e=>{
+ if(!on())return;const vis=el.style.display==='flex';
+ if(e.code==='KeyL'&&!e.repeat){if(!vis)show();else if(cta.label==='Resume play')el.style.display='none';}
+ if(vis||shield.style.display==='block')e.stopImmediatePropagation();
+},true);
+const load0=loadHole;
+loadHole=function(i){
+ const live=state.tournamentMode&&!state.practice;
+ if(live&&!T)T=newT();
+ wait=0;load0(i);
+ if(live){const s=snap();T.u={...s};T.p={...s};T.who='u';T.pending=true;advance(getRoundPos());use('u');saveRoundState();}
+};
+const reset0=resetRound;resetRound=function(){T=null;wait=0;el.style.display='none';lock(false);localStorage.removeItem(KEY);reset0()};
+const save0=saveRoundState;
+saveRoundState=function(){
+ if(!on()||!T.u)return save0();
+ const w=T.who,ph=state.phase;if(w==='p')use('u');else store();
+ save0();if(w==='p')use('p');state.phase=ph;
+ try{localStorage.setItem(KEY,JSON.stringify(T))}catch{}
+};
+const resume0=resumeSavedRound;
+resumeSavedRound=function(sv){
+ T=null;let d=null;if(sv.tournamentMode)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(d){T=d;T.who='u';if(T.pro===undefined)T.pro=true;}
+ state.tournamentMode=!!sv.tournamentMode;state.practice=null;
+ resume0(sv);
+ if(!sv.tournamentMode||state.phase!=='AIMING')return;
+ if(!T){T={...newT(),u:snap(),p:snap()};advance(getRoundPos());}
+ const s=T.u;state.ballPos.fromArray(s.pos);state.lastSafePos.fromArray(s.safe);state.stroke=s.stroke;state.lie=s.lie;T.pending=true;
+};
+/* balls never collide: the waiting ball is treated as marked */
+const step0=stepBallPhysics;
+stepBallPhysics=function(dt){
+ /* flag the shot here: a tap-in can drop before watch() ever sees FLIGHT, which stalled the hole */
+ if(!SIM&&on()&&T.u&&state.phase==='FLIGHT')wait=1;
+ step0(dt);
+ if(!SIM&&on()&&T.u&&state.phase!=='FLIGHT')T.between=true;
+};
+/* between turns: no golfer or aim line, and the camera stays on the resting ball */
+const held=()=>on()&&(T.between||T.pending)&&state.phase!=='FLYOVER';
+const golfer0=updateGolferCharacter;updateGolferCharacter=function(dt){if(held())golfer.root.visible=false;else golfer0(dt)};
+const cam0=updateCamera;updateCamera=function(dt){if(!held())cam0(dt)};
+const aim0=updateAimPreview;updateAimPreview=function(){if(held()||(on()&&T.who==='p'))aimArcLine.visible=targetRingMesh.visible=false;else aim0()};
+(function watch(now){
+ requestAnimationFrame(watch);const dt=Math.min(.05,(now-last)/1000||0);last=now;
+ const live=on()&&T.u;btn.style.display=badge.style.display=live?'':'none';
+ if(!live){lock(false);return}
+ if(state.phase==='FLIGHT'){wait=1;if(T.fast&&T.who==='p')for(let s=0;s<dt&&state.phase==='FLIGHT';s+=CONFIG.WORLD.FIXED_DT)stepBallPhysics(CONFIG.WORLD.FIXED_DT);}
+ else if(wait){wait=0;shotEnded();}
+ else if(T.pending&&state.phase==='AIMING')nextTurn();
+ const line=(k,l)=>{const s=T.who===k?snap():T[k];if(!s)return'';const d=dist({x:s.pos[0],z:s.pos[2]});return`${l}: ${s.done?'holed in '+s.score:`shot ${s.stroke}, ${s.lie==='GREEN'?Math.round(d*3)+' ft':Math.round(d)+' yd'}`}`};
+ const txt=`<b>${held()?'Next shot coming up':T.who==='u'?'Your turn':P2.name+'’s shot'}</b><br>${line('u','You')}<br>${line('p','Vance')}`;
+ if(badge.innerHTML!==txt)badge.innerHTML=txt;
+})(0);
+})();
+</script>
 </body>
 </html>
