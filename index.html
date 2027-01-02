@@ -848,7 +848,7 @@
             <label class="setting-row"><span>Voice Talent</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast Lab (testing)</span><select id="settings-lab"><option value="off">Off</option><option value="on">On</option></select></label>
             <label class="setting-row"><span>Closed Captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
-            <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2" selected>2 — Just Checking In</option><option value="3">3 — Conversationalist</option><option value="4">4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
+            <label class="setting-row"><span>Chat Factor</span><select id="settings-chat"><option value="1">1 — Asleep At the Wheel</option><option value="2">2 — Just Checking In</option><option value="3" selected>3 — Conversationalist</option><option value="4">4 — Filling the Airwaves</option><option value="5">5 — Chatty Cathy</option></select></label>
             <label class="setting-row"><span>Broadcast Volume</span><input id="settings-voice-volume" type="range" min="0" max="100" value="96"><output id="settings-voice-volume-value">96%</output></label>
             <label class="setting-row"><span>Game Volume</span><input id="settings-volume" type="range" min="0" max="100" value="80"><output id="settings-volume-value">80%</output></label>
           </section>
@@ -4122,6 +4122,11 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       resetSwingMeterUI();
       saveRoundState();
       showCallout('MULLIGAN!', 'SHOT REPLAYED · NO PENALTY');
+      broadcastState.queue = [];
+      broadcastState.shotId += 1;
+      broadcastState.shotNo = (broadcastState.shotNo || 0) + 1;
+      broadcastState.shotsSinceColorReply += 1;
+      broadcastState.consecutiveColorExchanges = 0;
       commentate('mulligan');
     }
 
@@ -4132,23 +4137,49 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     const BROADCAST_TONES = ['AUGUSTA', 'IRISH_DAVE', 'TIN_CUP', 'PLAYGROUND', 'NATURAL_TEST', 'NATURAL_TEST_2'];
 
     const broadcastCfg = (() => {
-      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 2, chatDefault: 2 };
+      const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 3, chatDefault: 3 };
       try {
         let saved = JSON.parse(localStorage.getItem(BROADCAST_KEY) || 'null');
         if (!saved) {
           const old = JSON.parse(localStorage.getItem('turboTurfBroadcast_v1') || 'null');
           if (old) saved = { ...old, tone: 'AUGUSTA' };
         }
-        if (saved && saved.chatDefault !== 2 && saved.chat === 4) delete saved.chat;
+        if (saved && saved.chatDefault !== 3 && saved.chat === 4) delete saved.chat;
         if (saved && typeof saved === 'object') return { ...def, ...saved, tone: BROADCAST_TONES.includes(saved.tone) ? saved.tone : 'AUGUSTA', enabled: saved.enabled !== false, voiceFallback: saved.voiceFallback !== false, captionsEnabled: saved.captionsEnabled !== false };
         if (localStorage.getItem('turboTurfAnnouncer') === 'off') def.enabled = false;
       } catch {}
       return def;
     })();
 
-    // Chat Factor: odds of a call at levels 1-5, [routine moments, birdie/water/OB]. Aces, albatrosses, and eagles are always called.
-    const CHAT_ODDS = { 1: [0.1, 0.35], 2: [0.3, 0.7], 3: [0.6, 0.9], 4: [1, 1], 5: [1, 1] };
-    if (!CHAT_ODDS[broadcastCfg.chat]) broadcastCfg.chat = 2;
+    // The existing Chat Factor control remains a small playback-scale multiplier.
+
+    // Code-level broadcast pacing. Raise masterResponseScale toward 1.2 for more color;
+    // lower it toward 0.7 for a quieter booth. Individual situation rates are clamped 0-1.
+    const BROADCAST_TUNING = {
+      masterResponseScale: 1.0,
+      baseRatesBySituation: {
+        routineTeeOrLayup: 0.25,
+        approachOrTrouble: 0.68,
+        crucialPutt: 0.85,
+        highlightOrDisaster: 0.95
+      },
+      // Existing 1-5 Chat Factor selector: 1 is intentionally sparse, 3 is the
+      // real-broadcast reference, and 5 is the chatty maximum.
+      chatLevelScale: {
+        1: 0.55,
+        2: 0.70,
+        3: 0.85,
+        4: 1.00,
+        5: 1.15
+      },
+      backToBackSameGroupMultiplier: 0.55,
+      maxConsecutiveExchanges: 2,
+      minShotsBetweenColorReplies: 2,
+      postPlayByPlayDelayMs: {
+        routine: 900,
+        bigMoment: [1200, 2400]
+      }
+    };
 
     const STINGER_CONFIG = {
       tee:      { notes: [392.00, 523.25],                   type: 'triangle', dur: 0.14, gain: 0.08, gap: 0.07, duck: 0.35, delay: 140 },
@@ -7792,7 +7823,13 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       duckTimer: null,
       captionTimer: null,
       lastHoleIntro: -1,
-      lastShotAt: 0
+      lastShotAt: 0,
+      holeId: null,
+      shotId: 0,
+      shotNo: 0,
+      shotsSinceColorReply: 999,
+      consecutiveColorExchanges: 0,
+      lastColorReplyShotId: -1
     };
 
     function saveBroadcastCfg() {
@@ -7802,7 +7839,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     function syncAnnouncerButton() {
       const value = broadcastCfg.enabled ? (BROADCAST_TONES.includes(broadcastCfg.tone) ? broadcastCfg.tone : 'AUGUSTA') : 'OFF';
       document.querySelectorAll('.commentator-select').forEach(sel => { sel.value = value; });
-      document.getElementById('hud-chat').value = String(broadcastCfg.chat || 2);
+      document.getElementById('hud-chat').value = String(broadcastCfg.chat || 3);
       const voiceBtn = document.getElementById('btn-announcer-voice');
       if (voiceBtn) {
         voiceBtn.textContent = broadcastCfg.voiceFallback ? '🔊 Voice On' : '🔇 Voice Off';
@@ -7822,7 +7859,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     document.getElementById('settings-voice-volume').addEventListener('input',e=>{lobbyPrefs.voiceVolume=Number(e.target.value);document.getElementById('settings-voice-volume-value').textContent=e.target.value+'%';saveLobbyPrefs();});
     ['settings-commentator','settings-chat','settings-voice','settings-captions','settings-sfx','settings-course-music','settings-graphics','settings-camera','settings-pro','settings-gender','settings-hand'].forEach(id=>document.getElementById(id).addEventListener('change',applySettingsFromControls));
     document.getElementById('settings-done').addEventListener('click',()=>{applySettingsFromControls();document.getElementById('game-settings').open=false;});
-    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',chat:'4',voice:'on',captions:'on',sfx:'on','course-music':'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
+    document.getElementById('settings-reset').addEventListener('click',()=>{const vals={commentator:'AUGUSTA',chat:'3',voice:'on',captions:'on',sfx:'on','course-music':'on',graphics:'high',camera:'Standard',pro:'off',gender:'MALE',hand:'RIGHT',volume:80,'voice-volume':96};Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById('settings-'+k);el.value=v;});lobbyPrefs.volume=80;lobbyPrefs.voiceVolume=96;lobbyPrefs.gender='MALE';lobbyPrefs.hand='RIGHT';applySettingsFromControls();});
     document.getElementById('game-settings').addEventListener('toggle',()=>{if(document.getElementById('game-settings').open)syncSettingsControls();});
 
     function duckAmbience(factor = 0.3, holdMs = 2400) {
@@ -8417,6 +8454,53 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       return ['BOOTH', `${v.dist} yards to the pin at ${v.holeName}.`];
     }
 
+    function getBroadcastSituation(event) {
+      if (['ace', 'albatross', 'eagle', 'birdie', 'blowup', 'water', 'ob'].includes(event)) {
+        return 'highlightOrDisaster';
+      }
+      if (['lip', 'short', 'longputt', 'putt'].includes(event)) return 'crucialPutt';
+      if ([
+        'approach', 'stiff', 'green', 'sand', 'rough', 'recovery', 'wild', 'wild_safe',
+        'tree_hit', 'club_overkill', 'club_underpowered', 'power', 'bomb', 'bogey', 'par',
+        'safe'
+      ].includes(event)) return 'approachOrTrouble';
+      return 'routineTeeOrLayup';
+    }
+
+    function shouldScheduleColorReply(event, ctx = {}) {
+      const situation = getBroadcastSituation(event);
+      const tuning = BROADCAST_TUNING;
+      const base = tuning.baseRatesBySituation[situation] ?? 0.25;
+      const chatLevel = Math.max(1, Math.min(5, Number(broadcastCfg.chat) || 3));
+      const chatScale = tuning.chatLevelScale[chatLevel] ?? 1;
+      let chance = Math.max(0, Math.min(1, base * tuning.masterResponseScale * chatScale));
+
+      const holeId = ctx.holeResult?.holeIndex ?? ctx.holeIndex ?? state.holeIndex;
+      if (broadcastState.holeId === holeId && broadcastState.shotsSinceColorReply < tuning.minShotsBetweenColorReplies) {
+        chance *= 0.15;
+      }
+      if (broadcastState.consecutiveColorExchanges >= tuning.maxConsecutiveExchanges) {
+        return false;
+      }
+      if (broadcastState.lastColorReplyShotId === broadcastState.shotId) {
+        chance *= tuning.backToBackSameGroupMultiplier;
+      }
+      return Math.random() < chance;
+    }
+
+    function shouldScheduleBoothCall(event, chance = 1) {
+      if (!['ace', 'albatross', 'eagle'].includes(event)) {
+        const situation = getBroadcastSituation(event);
+        const tuning = BROADCAST_TUNING;
+        const base = tuning.baseRatesBySituation[situation] ?? 0.25;
+        const chatLevel = Math.max(1, Math.min(5, Number(broadcastCfg.chat) || 3));
+        const chatScale = tuning.chatLevelScale[chatLevel] ?? 1;
+        const callChance = Math.max(0, Math.min(1, base * tuning.masterResponseScale * chatScale));
+        if (Math.random() >= callChance * Math.max(0, Math.min(1, chance))) return false;
+      }
+      return true;
+    }
+
     function formatBroadcastLine(event, ctx = {}) {
       const pack = COURSE_PACKS[state.coursePackIndex] || COURSE_PACKS[0];
       const result = ctx.holeResult;
@@ -8454,8 +8538,10 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       let candidates = usable.filter(([, txt]) => heard(txt) < 0);
       if (!candidates.length) candidates = [[...usable].sort((x, y) => heard(x[1]) - heard(y[1]))[0]];
       // Alternate Booth and Color when the remaining lines allow it.
-      const other = candidates.filter(([sp]) => sp !== broadcastState.lastSpeaker);
-      const pickFrom = other.length ? other : candidates;
+      const boothPaired = candidates.filter(([sp, , replySp]) => sp === 'BOOTH' && replySp === 'COLOR');
+      const poolCandidates = boothPaired.length ? boothPaired : candidates;
+      const other = poolCandidates.filter(([sp]) => sp !== broadcastState.lastSpeaker);
+      const pickFrom = other.length ? other : poolCandidates;
       const [speaker, template, replySpeaker, replyTemplate] = pickFrom[Math.floor(Math.random() * pickFrom.length)];
       broadcastState.lastSpeaker = replySpeaker || speaker;
       history.push({ shot: shotNo, text: template });
@@ -8495,7 +8581,13 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       };
 
       const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-      return { speaker, line: fill(template), reply: replyTemplate ? { speaker: replySpeaker, line: fill(replyTemplate) } : null };
+      const allowReply = speaker === 'BOOTH' && replySpeaker === 'COLOR' && shouldScheduleColorReply(event, ctx);
+      return {
+        speaker,
+        line: fill(template),
+        reply: allowReply ? { speaker: replySpeaker, line: fill(replyTemplate) } : null,
+        situation: getBroadcastSituation(event)
+      };
     }
 
     function getBroadcastVoice(speaker) {
@@ -8527,7 +8619,12 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
         clearTimeout(broadcastState.captionTimer);
         const wordCount = line.trim().split(/\s+/).length;
         const duration = Math.min(5800, Math.max(2400, 1400 + wordCount * 290));
-        broadcastState.captionTimer = setTimeout(() => cap.classList.remove('show'), duration);
+        broadcastState.captionTimer = setTimeout(() => {
+          if ((!item.holeId || item.holeId === state.holeIndex) &&
+              (item.shotId == null || item.shotId === broadcastState.shotId)) {
+            cap.classList.remove('show');
+          }
+        }, duration);
       }
       if (!broadcastCfg.voiceFallback || !window.speechSynthesis) return false;
       try {
@@ -8572,11 +8669,27 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       broadcastState.activeItem = null;
       broadcastState.speakingUntil = performance.now() + 420;
       if (item?.reply) {
-        // Captions-only play needs time to read the setup before the answer replaces it.
-        const wait = broadcastCfg.voiceFallback && window.speechSynthesis ? 0 : 2400;
-        const answer = () => broadcastState.queue.push({ ...item, ...item.reply, reply: null, isReply: true, priority: Math.max(item.priority, 79), at: performance.now() });
-        if (wait) setTimeout(() => { answer(); flushBroadcastQueue(); }, wait);
-        else answer();
+        const situation = item.situation || getBroadcastSituation(item.event);
+        const wait = situation === 'highlightOrDisaster'
+          ? BROADCAST_TUNING.postPlayByPlayDelayMs.bigMoment[0] +
+            Math.random() * (BROADCAST_TUNING.postPlayByPlayDelayMs.bigMoment[1] -
+              BROADCAST_TUNING.postPlayByPlayDelayMs.bigMoment[0])
+          : situation === 'crucialPutt'
+            ? 1000 + Math.random() * 500
+            : BROADCAST_TUNING.postPlayByPlayDelayMs.routine;
+        const answer = () => {
+          if (item.cancelled || item.holeId !== state.holeIndex || item.shotId !== broadcastState.shotId) return;
+          broadcastState.queue.push({
+            ...item,
+            ...item.reply,
+            reply: null,
+            isReply: true,
+            priority: Math.max(item.priority, 79),
+            at: performance.now()
+          });
+          flushBroadcastQueue();
+        };
+        setTimeout(answer, Math.round(wait));
       }
       setTimeout(flushBroadcastQueue, 430);
     }
@@ -8588,6 +8701,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       const item = broadcastState.queue.shift();
       // A call from an earlier hole must never play over the current one.
       if (item.holeIndex !== state.holeIndex) { setTimeout(flushBroadcastQueue, 0); return; }
+      if (item.shotId != null && item.shotId !== broadcastState.shotId) { setTimeout(flushBroadcastQueue, 0); return; }
       // Events are short-lived. Do not announce a stale shot after the player has moved on.
       if (performance.now() - item.at > (item.priority >= 80 || broadcastCfg.chat === 5 ? 14000 : 9000)) {
         setTimeout(flushBroadcastQueue, 0);
@@ -8601,6 +8715,12 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       broadcastState.speechStartTimer = setTimeout(() => {
         broadcastState.speechStartTimer = null;
         if (!broadcastCfg.enabled) { finishBroadcastSpeech(item); return; }
+        if (item.holeId !== state.holeIndex || item.shotId !== broadcastState.shotId) {
+          broadcastState.speaking = false;
+          broadcastState.activeItem = null;
+          flushBroadcastQueue();
+          return;
+        }
         const started = speakLine(item.speaker, item.line, item);
         if (!started) finishBroadcastSpeech(item);
       }, delay);
@@ -8609,6 +8729,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     function interruptBroadcast(item) {
       if (!broadcastState.speaking || !broadcastState.activeItem) return false;
       if (item.priority < 80 || item.priority <= (broadcastState.activeItem.priority ?? 0)) return false;
+      broadcastState.activeItem.cancelled = true;
       clearTimeout(broadcastState.speechWatchdog);
       clearTimeout(broadcastState.speechStartTimer);
       broadcastState.speechStartTimer = null;
@@ -8620,19 +8741,29 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     }
 
     function commentate(event, chance = 1, ctx = {}) {
-      if (!broadcastCfg.enabled || Math.random() > chance) return;
+      if (!broadcastCfg.enabled || !shouldScheduleBoothCall(event, chance)) return;
       // Round memory is recorded even when Chat Factor keeps the booth quiet.
       const now = performance.now();
       const prio = EVENT_PRIORITY[event] ?? 30;
-      const odds = CHAT_ODDS[broadcastCfg.chat];
-      const rate = (event === 'ace' || event === 'albatross' || event === 'eagle') ? 1 : ['birdie', 'water', 'ob', 'club_overkill', 'club_underpowered'].includes(event) ? odds[1] : odds[0];
-      if (Math.random() >= rate) return;
       const lastAt = broadcastState.lastEventAt[event] ?? 0;
       if (prio < 75 && now - lastAt < 2600) return;
       broadcastState.lastEventAt[event] = now;
 
-      const { speaker, line, reply } = formatBroadcastLine(event, ctx);
-      const item = { event, speaker, line, reply, priority: prio, at: now, holeIndex: ctx.holeResult?.holeIndex ?? state.holeIndex };
+      const { speaker, line, reply, situation } = formatBroadcastLine(event, ctx);
+      const holeId = ctx.holeResult?.holeIndex ?? ctx.holeIndex ?? state.holeIndex;
+      const shotId = ctx.shotId ?? broadcastState.shotId;
+      const item = { event, speaker, line, reply, situation, priority: prio, at: now, holeIndex: holeId, holeId, shotId };
+      if (reply) {
+        broadcastState.holeId = holeId;
+        broadcastState.shotsSinceColorReply = 0;
+        broadcastState.consecutiveColorExchanges = Math.min(
+          BROADCAST_TUNING.maxConsecutiveExchanges,
+          broadcastState.consecutiveColorExchanges + 1
+        );
+        broadcastState.lastColorReplyShotId = shotId;
+      } else if (broadcastState.holeId === holeId) {
+        broadcastState.consecutiveColorExchanges = 0;
+      }
       // Coalesce low-value chatter and keep only a compact, current broadcast queue.
       if (prio < 75) broadcastState.queue = broadcastState.queue.filter(q => q.priority >= 75 || q.event !== event);
       if (prio >= 85) broadcastState.queue = broadcastState.queue.filter(q => q.priority >= prio);
@@ -8669,6 +8800,18 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       state.golfer = 'u';
       state.holeStats = freshHoleStats();
       state.mulliganBackup = null;
+      broadcastState.queue = [];
+      clearTimeout(broadcastState.speechWatchdog);
+      clearTimeout(broadcastState.speechStartTimer);
+      clearTimeout(broadcastState.captionTimer);
+      try { window.speechSynthesis?.cancel(); } catch {}
+      broadcastState.speaking = false;
+      broadcastState.activeItem = null;
+      broadcastState.speakingUntil = 0;
+      broadcastState.holeId = idx;
+      broadcastState.shotId += 1;
+      broadcastState.shotsSinceColorReply = 999;
+      broadcastState.consecutiveColorExchanges = 0;
       const hole = COURSES[idx];
       buildCourseVisuals(idx);
       linearizeColors();
@@ -9004,6 +9147,8 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       const pinYds = Math.hypot(launchHole.pin.x - state.ballPos.x, launchHole.pin.z - state.ballPos.z);
       // New swing: drop stale chatter and remember what was hit off the tee.
       broadcastState.shotNo = (broadcastState.shotNo || 0) + 1;
+      broadcastState.shotId += 1;
+      broadcastState.shotsSinceColorReply += 1;
       broadcastState.prevHitTree = !!state.shotHitTree;
       state.shotHitTree = false;
       state.lastShotPenalty = null;
