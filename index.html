@@ -3953,30 +3953,69 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       return p >= 0 ? p : 0;
     }
 
+    // STROKE CONTRACT: state.stroke is the number of the shot being played (1 = tee shot).
+    // It advances only when a ball comes to rest (+1) or takes a penalty (+2). A holed shot
+    // never advances it, so at cup-in state.stroke IS the final total. Do not add 1.
+    function classifyScore(strokes, par) {
+      const scoreRel = strokes - par;
+      const [label, event] =
+        strokes === 1 ? ['Hole in one', 'ace'] :
+        scoreRel <= -3 ? ['Albatross', 'albatross'] :
+        scoreRel === -2 ? ['Eagle', 'eagle'] :
+        scoreRel === -1 ? ['Birdie', 'birdie'] :
+        scoreRel === 0 ? ['Par', 'par'] :
+        scoreRel === 1 ? ['Bogey', 'bogey'] :
+        scoreRel === 2 ? ['Double Bogey', 'blowup'] :
+        [`+${scoreRel}`, 'blowup'];
+      return { scoreRel, label, event };
+    }
+
+    // Per-golfer memory of the current hole, so one player's green or water never colors the other's.
+    const freshHoleStats = () => ({ u: { greenStroke: null, wet: false }, p: { greenStroke: null, wet: false } });
+    const holeStats = () => (state.holeStats || (state.holeStats = freshHoleStats()))[state.golfer || 'u'];
+
+    // Built once at cup-in. Scorecard, banner and broadcast all read this frozen object.
     function createHoleResult(strokes, player = 'user', holeIndex = state.holeIndex) {
       const hole = COURSES[holeIndex];
       const roundPos = state.activeHoleIndices.indexOf(holeIndex);
       if (!hole || roundPos < 0 || !Number.isInteger(strokes) || strokes < 1) {
         throw new Error('Cannot score hole: invalid hole or stroke count.');
       }
-
-      const scoreRel = strokes - hole.par;
-      let label, event;
-      if (strokes === 1) { label = 'Hole in one'; event = 'ace'; }
-      else if (scoreRel <= -3) { label = 'Albatross'; event = 'albatross'; }
-      else if (scoreRel === -2) { label = 'Eagle'; event = 'eagle'; }
-      else if (scoreRel === -1) { label = 'Birdie'; event = 'birdie'; }
-      else if (scoreRel === 0) { label = 'Par'; event = 'par'; }
-      else if (scoreRel === 1) { label = 'Bogey'; event = 'bogey'; }
-      else if (scoreRel === 2) { label = 'Double Bogey'; event = 'blowup'; }
-      else { label = `+${scoreRel}`; event = 'blowup'; }
-
-      const greenStart = broadcastState.onGreen;
-      const putts = greenStart?.hole === holeIndex ? Math.max(0, strokes - greenStart.stroke + 1) : 0;
+      const { greenStroke, wet } = holeStats();
       return Object.freeze({
         holeIndex, roundPos, holeName: hole.name || 'this hole', par: hole.par,
-        player, strokes, scoreRel, label, event, putts
+        player, strokes, ...classifyScore(strokes, hole.par),
+        putts: greenStroke === null ? 0 : Math.max(0, strokes - greenStroke + 1), wet
       });
+    }
+
+    function recordHoleResult(result) {
+      state.holeResults[result.roundPos] = result;
+      state.scores[result.roundPos] = result.strokes;
+    }
+
+    function broadcastHoleResult(result) {
+      commentate(result.event, 1, { holeResult: result });
+    }
+
+    // Backstop: rejects a line that announces a score other than the one in play.
+    function scoreClaimFits(event, opening, reply, c) {
+      const all = `${opening} ${reply}`;
+      const holed = ['ace', 'albatross', 'eagle', 'birdie', 'par', 'bogey', 'blowup'].includes(event);
+      if (holed) {
+        if (event !== 'ace' && /hole[- ]in[- ]one|\bace\b/i.test(all)) return false;
+        if (event !== 'albatross' && /albatross|double eagle/i.test(all)) return false;
+        if (event !== 'eagle' && /(?<!double )\beagle\b/i.test(all)) return false;
+        const head = /^(?:an? )?(birdie|par|bogey)\b(?![- ](?:three|four|five))/i.exec(opening);
+        if (head && head[1].toLowerCase() !== event) return false;
+        const said = /\bin (two|three|four|five) (?:strokes|shots)\b/i.exec(all);
+        if (said && c.strokes !== { two: 2, three: 3, four: 4, five: 5 }[said[1].toLowerCase()]) return false;
+      } else if (['longputt', 'green', 'stiff'].includes(event)) {
+        // Before the ball drops, c.strokes is the number of the NEXT putt.
+        if (/\bbirdie\b/i.test(all) && c.strokes !== c.par - 1) return false;
+        if (/\beagle\b/i.test(all) && c.strokes !== c.par - 2) return false;
+      }
+      return true;
     }
 
     function saveRoundState() {
@@ -4019,6 +4058,8 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       state.handedness = saved.handedness === 'LEFT' ? 'LEFT' : 'RIGHT';
       golfer.applyAppearance(state.gender);
       state.holeIndex = saved.holeIndex;
+      state.golfer = 'u';
+      state.holeStats = freshHoleStats();
       state.scores = saved.scores.slice();
       state.holeResults = Array.isArray(saved.holeResults)
         ? saved.holeResults.map(result => result && Object.freeze(result))
@@ -4072,6 +4113,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       state.ballVel.set(0, 0, 0);
       ballMesh.position.copy(state.ballPos);
       state.stroke = b.stroke;
+      if (holeStats().greenStroke > b.stroke) holeStats().greenStroke = null;
       state.lie = b.lie;
       state.aimYaw = b.aimYaw;
       state.clubIndex = b.clubIndex;
@@ -8165,19 +8207,37 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
         [C, "That could have been worse.", B, "Much worse. A little patience has paid off."],
         [B, "They've found a way forward.", C, "Now leave the trouble behind. Literally and mentally."]
       ];
-      const finish = [
+      const ace = [
         [B, "A hole-in-one at {holeName}!", C, "That's a moment for the rest of the day. What a shot."],
+        [B, "It's in! One swing at {holeName}.", C, "Nothing left to read. Just enjoy it."]
+      ];
+      const albatross = [
+        [B, "An albatross at {holeName}!", C, "Three under on one hole. You don't see many of those."]
+      ];
+      const eagle = [
         [B, "An eagle. Two under on the hole.", C, "A serious gain. The card looks different now."],
+        [B, "Eagle at {holeName}. They're {total}.", C, "That's a big step in one go."]
+      ];
+      const birdie = [
         [B, "Birdie at {holeName}. They're {total}.", C, "Good work. That's how a round starts to take shape."],
-        [B, "Par for the hole.", C, "Solid golf. You don't have to win every hole to play a good round."],
-        [B, "Bogey at {holeName}.", C, "Not ideal, but it's one hole. The next tee is a clean start."],
-        [B, "That's {strokes} on the card.", C, "A difficult hole. Put a line under it and move on."],
         [B, "Birdie after a rough hole last time.", C, "That's a proper response. They didn't carry the last mistake forward.", bounceBack],
-        [B, "They keep finding chances at {total}.", C, "The scoring is starting to look deliberate.", ahead],
-        [B, "They're having to work for it at {total}.", C, "Stay patient. A round can turn with one sensible stretch.", chasing],
-        [B, "It's been a demanding day at {total}.", C, "No need to solve the whole round on this hole.", deepTrouble],
-        [B, "They've made birdie after the water.", C, "That's a tidy bit of damage control.", wet],
+        [B, "That drops, and they're {total}.", C, "The scoring is starting to look deliberate.", ahead],
+        [B, "They've made birdie after the water.", C, "That's a tidy bit of damage control.", wet]
+      ];
+      const par = [
+        [B, "Par for the hole.", C, "Solid golf. You don't have to win every hole to play a good round."],
+        [B, "That's a par at {holeName}.", C, "No damage. On we go."],
+        [B, "Par, and they're {total}.", C, "Stay patient. A round can turn with one sensible stretch.", chasing],
         [B, "Three putts after that approach.", C, "That's the frustrating part. The hard work was already done.", threePutts]
+      ];
+      const bogey = [
+        [B, "Bogey at {holeName}.", C, "Not ideal, but it's one hole. The next tee is a clean start."],
+        [B, "One over on that hole. They're {total}.", C, "No need to chase it straight back."],
+        [B, "Three putts after that approach.", C, "That's the frustrating part. The hard work was already done.", threePutts]
+      ];
+      const blowup = [
+        [B, "That's {strokes} on the card.", C, "A difficult hole. Put a line under it and move on."],
+        [B, "Done at {holeName}, and they're {total}.", C, "No need to solve the whole round on this hole."]
       ];
       const putt = [
         [B, "A putt with a chance.", C, "Good pace. Let the slope do what it's going to do."],
@@ -8195,7 +8255,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
         tee, tee_par45: tee, tee_par3: tee3,
         bomb, green, stiff, sand, rough, water, ob, lip, short, wild,
         power, approach, longputt, recovery,
-        ace: finish, eagle: finish, birdie: finish, par: finish, bogey: finish, blowup: finish,
+        ace, albatross, eagle, birdie, par, bogey, blowup,
         putt, mulligan: misc, safe: misc, wild_safe: misc,
         tree_hit: [
           [B, "That has caught a branch.", C, "The trees are part of the course. They don't need to help quite that much."],
@@ -8224,9 +8284,9 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       for (let i = 0; i < rp; i++) tot += diff(i) ?? 0;
       const strokes = result?.strokes ?? ctx.strokes ?? state.stroke;
       if (holed) tot += result?.scoreRel ?? strokes - par(rp);
-      const g = broadcastState.onGreen;
-      return { tot, prev: rp > 0 ? diff(rp - 1) : null, wet: broadcastState.wetHole === state.holeIndex,
-        putts: result?.putts ?? (holed && g?.hole === state.holeIndex ? strokes - g.stroke + 1 : 0),
+      const stats = holeStats();
+      return { tot, prev: rp > 0 ? diff(rp - 1) : null, wet: result?.wet ?? stats.wet,
+        putts: result?.putts ?? 0,
         total: tot === 0 ? 'even par' : `${tot > 0 ? '+' : ''}${tot}`,
         lastHole: COURSES[state.activeHoleIndices[rp - 1]]?.name || 'the last' };
     }
@@ -8348,7 +8408,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     // Factual line for when nothing in the persona bank fits the shot.
     function telemetryFallback(event, v) {
       const ft = `${v.remFt} ${v.remFt === 1 ? 'foot' : 'feet'}`;
-      if (['ace', 'eagle', 'birdie', 'par', 'bogey', 'blowup'].includes(event)) return ['BOOTH', `Holed out in ${v.strokes} at ${v.holeName}.`];
+      if (['ace', 'eagle', 'birdie', 'par', 'bogey', 'blowup'].includes(event)) return ['BOOTH', `${v.label}. Holed out in ${v.strokes} at ${v.holeName}.`];
       if (event === 'albatross') return ['BOOTH', `Albatross: ${v.strokes} strokes at ${v.holeName}.`];
       if (event.startsWith('tee')) return ['BOOTH', `Hole ${v.holeNum}, par ${v.par}. ${v.dist} yards to the flag.`];
       if (event === 'water') return ['BOOTH', 'Into the water. That costs a penalty stroke.'];
@@ -8378,11 +8438,12 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       const moment = naturalMoment(event, ctx);
       const fitting = pool.filter(([, txt, , reply = '', when]) => {
         const all = `${txt} ${reply}`;
-        return (!when || when(moment)) && lineFits(event, all, fit) && clubFits(event, all, fit) && terrainFits(event, all, sit);
+        return (!when || when(moment)) && scoreClaimFits(event, txt, reply, fit) && lineFits(event, all, fit) && clubFits(event, all, fit) && terrainFits(event, all, sit);
       });
       const usable = fitting.length ? fitting : [telemetryFallback(event, {
         holeName: result?.holeName ?? hole.name ?? 'this hole', holeNum: roundPos + 1, par: result?.par ?? hole.par ?? 4,
         strokes: result?.strokes ?? ctx.strokes ?? state.stroke,
+        label: result?.label,
         dist: ctx.distYards ?? Math.round(hereFt / 3),
         remFt: Math.max(1, Math.round(ctx.remFt ?? hereFt))
       })];
@@ -8525,6 +8586,8 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       if (performance.now() < broadcastState.speakingUntil) return;
       broadcastState.queue.sort((a, b) => b.priority - a.priority || a.at - b.at);
       const item = broadcastState.queue.shift();
+      // A call from an earlier hole must never play over the current one.
+      if (item.holeIndex !== state.holeIndex) { setTimeout(flushBroadcastQueue, 0); return; }
       // Events are short-lived. Do not announce a stale shot after the player has moved on.
       if (performance.now() - item.at > (item.priority >= 80 || broadcastCfg.chat === 5 ? 14000 : 9000)) {
         setTimeout(flushBroadcastQueue, 0);
@@ -8559,9 +8622,6 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     function commentate(event, chance = 1, ctx = {}) {
       if (!broadcastCfg.enabled || Math.random() > chance) return;
       // Round memory is recorded even when Chat Factor keeps the booth quiet.
-      if (event.startsWith('tee')) { broadcastState.onGreen = null; broadcastState.wetHole = null; }
-      if (event === 'water') broadcastState.wetHole = state.holeIndex;
-      if (state.lie === 'GREEN' && broadcastState.onGreen?.hole !== state.holeIndex) broadcastState.onGreen = { hole: state.holeIndex, stroke: state.stroke };
       const now = performance.now();
       const prio = EVENT_PRIORITY[event] ?? 30;
       const odds = CHAT_ODDS[broadcastCfg.chat];
@@ -8606,6 +8666,8 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
     function loadHole(idx) {
       state.holeIndex = idx;
       state.stroke = 1;
+      state.golfer = 'u';
+      state.holeStats = freshHoleStats();
       state.mulliganBackup = null;
       const hole = COURSES[idx];
       buildCourseVisuals(idx);
@@ -9395,7 +9457,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
         vel.x = (vx * c - vz * n) * 0.65;
         vel.z = (vx * n + vz * c) * 0.65;
         state.lipped = true;
-        if (!SIM) { showCallout('LIP OUT!', 'TOO MUCH PACE'); commentate('lip', 1, { lie: 'GREEN', remFt: Math.max(1, Math.round(distToCup * 3)), strokes: state.stroke + 1 }); }
+        if (!SIM) { showCallout('LIP OUT!', 'TOO MUCH PACE'); commentate('lip', 1, { lie: 'GREEN', remFt: Math.max(1, Math.round(distToCup * 3)), strokes: state.stroke }); }
       }
       if (
         !FLAT && !state.lipped && distToCup <= CONFIG.WORLD.CUP_RADIUS &&
@@ -9436,6 +9498,10 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
         state.lie = (finalTd.surface === 'TEE') ? 'FAIRWAY' : finalTd.surface;
         state.stroke += 1;
         state.phase = 'AIMING';
+        if (!state.practice) {
+          const stats = holeStats();
+          stats.greenStroke = state.lie === 'GREEN' ? (stats.greenStroke ?? state.stroke) : null;
+        }
 
         const shotDistYds = Math.round(Math.hypot(pos.x - state.shotStartPos.x, pos.z - state.shotStartPos.z));
         const carryYds = state.firstBouncePos
@@ -9488,8 +9554,9 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       }
 
       showCallout(title, sub);
-      commentate(isWater ? 'water' : 'ob', 1, { fromTee: state.lie === 'TEE', lie: isWater ? 'WATER' : 'OB', strokes: state.stroke + 2 });
+      commentate(isWater ? 'water' : 'ob', 1, { fromTee: state.lie === 'TEE', lie: isWater ? 'WATER' : 'OB', strokes: state.stroke + 1 });
       state.stroke += 2; // 1 stroke played + 1 penalty stroke
+      if (!state.practice) holeStats().wet = true;
       state.ballVel.set(0, 0, 0);
 
       // Restore to last safe spot (or slightly pulled back along shot line if water)
@@ -9529,14 +9596,13 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
       }
 
       const result = createHoleResult(state.stroke);
-      state.holeResults[result.roundPos] = result;
-      state.scores[result.roundPos] = result.strokes;
+      recordHoleResult(result);
       const celebration = result.event === 'ace' ? 'ACE' : (result.event === 'eagle' || result.event === 'albatross' ? 'EAGLE' : false);
       sfx.playCupDrop(celebration);
 
       galleryCheerUntil = performance.now() * 0.001 + 3.2;
       showCallout(`${result.label.toUpperCase()}${result.event === 'ace' || result.scoreRel <= -2 ? '!!' : result.event === 'birdie' ? '!' : ''}`, `HOLE ${result.roundPos + 1} COMPLETE IN ${result.strokes}`);
-      commentate(result.event, 1, { holeResult: result });
+      broadcastHoleResult(result);
       state.phase = 'HOLE_OUT';
       updateHUD();
       const isLastHole = result.roundPos >= state.activeHoleIndices.length - 1;
@@ -10865,7 +10931,7 @@ const rest=new THREE.Mesh(ballGeo,ballMat.clone());rest.castShadow=true;rest.vis
 const yellow=ballMat.clone();yellow.color.setHex(0xe8ff3a);
 function store(){const s=T[T.who];Object.assign(s,snap(),{done:s.done})}
 function use(who){
- store();T.who=who;const s=T[who],o=T[who==='u'?'p':'u'];
+ store();T.who=who;state.golfer=who;const s=T[who],o=T[who==='u'?'p':'u'];
  state.ballPos.fromArray(s.pos);state.lastSafePos.fromArray(s.safe);state.shotStartPos.fromArray(s.pos);state.lastDry.fromArray(s.pos);
  state.ballVel.set(0,0,0);state.stroke=s.stroke;state.lie=s.lie;
  ballMesh.position.copy(state.ballPos);ballMesh.material=who==='p'?yellow:ballMat;
@@ -11101,13 +11167,13 @@ handleHoleOut=function(){
  const h=COURSES[state.holeIndex],s=T[T.who],result=createHoleResult(state.stroke,T.who==='u'?'user':T.field[T.who==='u'?0:1].name),d=result.scoreRel,y=getTerrainData(h.pin.x,h.pin.z,state.holeIndex).height;
  state.ballPos.set(h.pin.x,y-.06,h.pin.z);state.ballVel.set(0,0,0);ballMesh.position.copy(state.ballPos);
  s.done=true;s.score=result.strokes;state.phase='HOLE_OUT';
- if(T.who==='u'){state.holeResults[result.roundPos]=result;state.scores[result.roundPos]=result.strokes;}
+ if(T.who==='u')recordHoleResult(result);
  const g=T.field[T.who==='u'?0:1];g.h[result.roundPos]=result.strokes;
  sfx.playCupDrop(result.event==='ace'?'ACE':result.event==='eagle'||result.event==='albatross'?'EAGLE':false);if(d<0)cheer();
  const b=board(),me=b.find(e=>e.g===g),name=T.who==='u'?'YOU':g.name.toUpperCase();
  const leadText=d<0&&me.rank===1?`${name} ${me.pos==='1'?'LEAD':'TIED FOR THE LEAD'} AT ${fmt(me.total)}!`:null;
  showCallout(leadText||`${name}: ${result.label.toUpperCase()}`,[leadText?result.label.toUpperCase():`HOLED IN ${result.strokes}`,d===1&&!T.pro?'SAVED BOGEY':'',streak(g)>=2?'BACK-TO-BACK BIRDIES':''].filter(Boolean).join(' · '));
- if(T.who==='u')commentate(result.event,1,{holeResult:result});
+ if(T.who==='u')broadcastHoleResult(result);
 };
 function finishHole(){
  const i=getRoundPos(),n=state.activeHoleIndices.length,{u,p}=T;
