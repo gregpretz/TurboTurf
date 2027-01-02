@@ -551,6 +551,7 @@
       transition:opacity .2s ease, translate .2s ease;
     }
     #green-reader.visible { opacity:1; translate:0 0; }
+    body:not([data-phase="AIMING"]) #green-reader { opacity:0; visibility:hidden; transition:none; }
     .green-reader-kicker {
       color:var(--tt-cyan);
       font:800 9px 'Chakra Petch',sans-serif;
@@ -10304,7 +10305,7 @@ addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[
 
     document.getElementById('btn-scorecard').addEventListener('click', () => {
       const overlay = document.getElementById('modal-overlay');
-      if (overlay.classList.contains('hidden')) openScorecardModal(false);
+      if (overlay.classList.contains('hidden')) { if (!window.showTourneyBoard?.()) openScorecardModal(false); }
       else if (state.phase !== 'TITLE' && state.phase !== 'HOLE_OUT' && state.phase !== 'ROUND_END') {
         overlay.classList.add('hidden');
         sfx.startMenuMusic('course');
@@ -10760,7 +10761,7 @@ body.lefty #tm-badge{left:auto;right:calc(4px + env(safe-area-inset-right))}
 #tournament-leaderboard .scroll{overflow-x:hidden}
 #tournament-leaderboard .scroll table{min-width:0;table-layout:fixed;font-size:clamp(11px,3vw,14px)}
 #tournament-leaderboard .scroll table th,#tournament-leaderboard .scroll table td{position:static;width:auto;min-width:0;padding:7px 1px;white-space:normal;overflow-wrap:anywhere}
-#tournament-leaderboard .scroll table th{position:sticky;top:0;font-size:clamp(9px,2.6vw,14px)}
+#tournament-leaderboard .scroll table th{position:sticky;top:0;left:auto;font-size:clamp(9px,2.6vw,14px)}
 #tournament-leaderboard .scroll table th:first-child{width:9%}
 #tournament-leaderboard .scroll table th:nth-child(2){width:28%}
 #tournament-leaderboard .mini div{position:static;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
@@ -11116,9 +11117,11 @@ el.onclick=e=>{const f=e.target.closest('[data-f]'),r=e.target.closest('tr[data-
 /* ---- HUD + hooks ---- */
 const btn=document.createElement('button');btn.className='arcade-btn';btn.textContent='Leaderboard';btn.title='Leaderboard (L)';$('btn-scorecard').after(btn);btn.onclick=()=>on()&&show();
 const badge=document.createElement('div');badge.id='tm-badge';document.body.appendChild(badge);
+window.showTourneyBoard=()=>{if(!on()||state.phase==='TITLE'||state.phase==='ROUND_END')return false;show();return true};
 addEventListener('keydown',e=>{
  if(!on())return;const vis=el.style.display==='flex';
  if(e.code==='KeyL'&&!e.repeat){if(!vis)show();else if(cta.label==='Resume play')el.style.display='none';}
+ if(e.code==='Tab'&&vis){e.preventDefault();if(!e.repeat&&cta.label==='Resume play')el.style.display='none';}
  if(vis||shield.style.display==='block')e.stopImmediatePropagation();
 },true);
 const load0=loadHole;
@@ -11162,6 +11165,8 @@ const aim0=updateAimPreview;updateAimPreview=function(){if(held()||(on()&&T.who=
 (function watch(now){
  requestAnimationFrame(watch);const dt=Math.min(.05,(now-last)/1000||0);last=now;
  const live=on()&&T.u;btn.style.display=live?'':'none';
+ // Tournament rounds: no practice or scorecard buttons (Leaderboard covers scores).
+ for(const id of ['btn-practice','btn-scorecard'])$(id).style.display=live?'none':'';
  // Turn panel is a Broadcast Lab readout: shown only while the Lab is switched on.
  badge.style.display=live&&$('broadcast-intel-launch')?.style.display==='block'?'':'none';
  if(!live){lock(false);return}
@@ -11174,6 +11179,27 @@ const aim0=updateAimPreview;updateAimPreview=function(){if(held()||(on()&&T.who=
  // Keep its top edge level with the minimap on every screen size.
  const mapTop=$('minimap-container').getBoundingClientRect().top+'px';if(badge.style.top!==mapTop)badge.style.top=mapTop;
 })(0);
+})();
+</script>
+<style>
+/* Green Reader top lines up with the minimap top; it stays centered */
+#green-reader { top:86px; }
+@media (pointer:coarse),(max-width:800px),(max-height:500px){
+  #green-reader { top:calc(58px + env(safe-area-inset-top)); }
+}
+/* Broadcast captions sit 12px above the club panel */
+#announcer-caption { bottom:calc(var(--club-clear, 140px) + 12px); }
+</style>
+<script>
+(function(){
+  const panel=document.getElementById('club-panel');
+  function sync(){
+    const r=panel.getBoundingClientRect();
+    if(r.height) document.documentElement.style.setProperty('--club-clear',(window.innerHeight-r.top)+'px');
+  }
+  new ResizeObserver(sync).observe(panel);
+  window.addEventListener('resize',sync);
+  sync();
 })();
 </script>
 </body>
