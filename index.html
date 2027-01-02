@@ -747,7 +747,7 @@
       <button class="arcade-btn" id="btn-practice">Practice putting</button>
       <button class="arcade-btn" id="btn-scorecard" title="Toggle Scorecard (Tab)">Scorecard</button>
       <button class="arcade-btn" id="btn-mute" title="Mute / Unmute Audio (M)">🔊 SFX</button>
-      <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta Jim</option><option value="IRISH_DAVE">🎙 Irish Davey</option><option value="TIN_CUP">🎙 Tin Gary</option><option value="PLAYGROUND">🎙 Playground</option><option value="NATURAL_TEST">🎙 Natural Test</option></select>
+      <select class="arcade-btn commentator-select" id="hud-commentator" aria-label="Commentator" title="Choose commentator"><option value="AUGUSTA">🎙 Augusta Jim</option><option value="IRISH_DAVE">🎙 Irish Davey</option><option value="TIN_CUP">🎙 Tin Gary</option><option value="PLAYGROUND">🎙 Playground</option><option value="NATURAL_TEST">🎙 Natural Test</option><option value="NATURAL_TEST_2">🎙 Natural Test-2</option></select>
       <select class="arcade-btn chat-select" id="hud-chat" aria-label="Chat Factor" title="Chat Factor"><option value="1">💬 1 — Asleep At the Wheel</option><option value="2">💬 2 — Just Checking In</option><option value="3">💬 3 — Conversationalist</option><option value="4">💬 4 — Filling the Airwaves</option><option value="5">💬 5 — Chatty Cathy</option></select>
       <button class="arcade-btn" id="btn-announcer-voice" title="Toggle spoken announcer voice">🔊 Voice On</button>
       <button class="arcade-btn" id="btn-pro" title="Pro mode on / off (P)">🏆 Pro: Off</button>
@@ -843,7 +843,7 @@
           <section class="settings-group"><h3>Audio & Commentary</h3>
             <label class="setting-row"><span>Course Music</span><select id="settings-course-music"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Sound Effects</span><select id="settings-sfx"><option value="on">On</option><option value="off">Off</option></select></label>
-            <label class="setting-row"><span>Broadcast</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta Jim</option><option value="IRISH_DAVE">Irish Davey</option><option value="TIN_CUP">Tin Gary</option><option value="PLAYGROUND">Playground</option><option value="NATURAL_TEST">Natural Test</option></select></label>
+            <label class="setting-row"><span>Broadcast</span><select id="settings-commentator" class="commentator-select"><option value="AUGUSTA">Augusta Jim</option><option value="IRISH_DAVE">Irish Davey</option><option value="TIN_CUP">Tin Gary</option><option value="PLAYGROUND">Playground</option><option value="NATURAL_TEST">Natural Test</option><option value="NATURAL_TEST_2">Natural Test-2</option></select></label>
             <label class="setting-row"><span>Voice Talent</span><select id="settings-voice"><option value="on">On</option><option value="off">Off</option></select></label>
             <label class="setting-row"><span>Broadcast Lab (testing)</span><select id="settings-lab"><option value="off">Off</option><option value="on">On</option></select></label>
             <label class="setting-row"><span>Closed Captions</span><select id="settings-captions"><option value="on">On</option><option value="off">Off</option></select></label>
@@ -1584,24 +1584,24 @@
 
     // K. Mac GC (Tempe, AZ): blue tee yardages; flat parkland
     const KMAC_START = COURSES.length;
-addHole('1. WARMUP (OPTIONAL)', 4, 0, [[0,181.79],[-6,61.81],[-4,-58.17],[4,-181.79]], [[-18,-175.79,9,11],[26,-185.79,9,11],[30,-44,10,15]], [], [0.012,0.018]);
-addHole('2. IRONWOOD REACH', 5, 0, [[-6,284.79],[4,96.83],[8,-91.13],[2,-284.79]], [[-20,-278.79,9,11],[24,-288.79,9,11],[-30,-68,10,15]], [[-52,205,13,22]], [-0.012,0.018]);
-addHole('3. PRICKLY TURN', 4, 0, [[10,198.06],[8,67.34],[-6,-63.38],[-12,-198.06]], [[-34,-192.06,9,11],[10,-202.06,9,11],[30,-48,10,15]], [], [0.012,0.018]);
-addHole('4. SALT RIVER CUT', 5, 0, [[-6,256.42],[-2,87.18],[2,-82.06],[6,-256.42]], [[-16,-250.42000000000002,9,11],[28,-260.42,9,11],[-30,-62,10,15]], [[58,0,9,200]], [-0.012,0.018]);
-addHole('5. CACTUS WREN', 3, 0, [[-4,91.85],[-2,31.23],[2,-29.39],[6,-91.85]], [[-16,-85.85,9,11],[28,-95.85,9,11]], [[-40,0,10,85]], [0.012,0.018]);
-addHole('6. RED MOUNTAIN', 4, 0, [[-12,181.26],[-8,61.63],[6,-58.0],[18,-181.26]], [[-4,-175.26,9,11],[40,-185.26,9,11],[-30,-44,10,15]], [], [-0.012,0.018]);
-addHole('7. MESQUITE LANE', 4, 0, [[6,177.7],[-4,60.42],[-6,-56.87],[0,-177.7]], [[-22,-171.7,9,11],[22,-181.7,9,11],[30,-43,10,15]], [], [0.012,0.018]);
-addHole('8. DOUBLE DIP', 3, 0, [[-6,97.22],[-6,33.06],[0,-31.11],[6,-97.22]], [[-16,-91.22,9,11],[28,-101.22,9,11]], [[48,-39,22,48],[48,62,22,28]], [-0.012,0.018]);
-addHole('9. BUTTE\'S EDGE', 4, 0, [[-14,194.01],[-4,65.97],[8,-62.08],[6,-194.01]], [[-16,-188.01,9,11],[28,-198.01,9,11],[30,-47,10,15]], [[-55,-182,25,34],[54,-78,18,55],[58,109,32,28]], [0.012,0.018]);
-addHole('10. CART PATH ONLY', 5, 0, [[-8,257.38],[-2,87.51],[4,-82.36],[8,-257.38]], [[-14,-251.38,9,11],[30,-261.38,9,11],[-30,-62,10,15]], [], [-0.012,0.018]);
-addHole('11. DO NOT SWIM', 3, 0, [[12,84.35],[4,28.68],[-4,-26.99],[-8,-84.35]], [[-30,-78.35,9,11],[14,-88.35,9,11]], [[0,0,55,22]], [0.012,0.018]);
-addHole('12. WASH TRAP', 4, 0, [[0,200.92],[6,68.31],[4,-64.29],[2,-200.92]], [[-20,-194.92,9,11],[24,-204.92,9,11],[-30,-48,10,15]], [[44,145,28,40]], [-0.012,0.018]);
-addHole('13. SHORT FUSE', 3, 0, [[-10,107.53],[-4,36.56],[4,-34.41],[10,-107.53]], [[-12,-101.53,9,11],[32,-111.53,9,11]], [], [0.012,0.018]);
-addHole('14. SUN CORRIDOR', 4, 0, [[0,179.4],[2,61.0],[-4,-57.41],[-2,-179.4]], [[-24,-173.4,9,11],[20,-183.4,9,11],[-30,-43,10,15]], [], [-0.012,0.018]);
-addHole('15. TWO SPRINGS', 5, 0, [[-6,264.25],[-10,89.84],[2,-84.56],[6,-264.25]], [[-16,-258.25,9,11],[28,-268.25,9,11],[30,-63,10,15]], [[48,-159,17,50],[-48,-95,14,45]], [0.012,0.018]);
-addHole('16. HOOK & SLICE', 4, 0, [[20,215.77],[42,73.36],[14,-69.05],[-32,-215.77]], [[-54,-209.77,9,11],[-10,-219.77,9,11],[-30,-52,10,15]], [[-18,181,20,32]], [-0.012,0.018]);
-addHole('17. PENALTY BOX', 4, 0, [[2,170.33],[4,57.91],[-2,-54.51],[4,-170.33]], [[-18,-164.33,9,11],[26,-174.33,9,11],[30,-41,10,15]], [[-48,68,24,45]], [0.012,0.018]);
-addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[-14,-211.88,9,11],[30,-221.88,9,11],[-30,-52,10,15]], [], [-0.012,0.018]);
+addHole('WARMUP (OPTIONAL)', 4, 0, [[0,181.79],[-6,61.81],[-4,-58.17],[4,-181.79]], [[-18,-175.79,9,11],[26,-185.79,9,11],[30,-44,10,15]], [], [0.012,0.018]);
+addHole('IRONWOOD REACH', 5, 0, [[-6,284.79],[4,96.83],[8,-91.13],[2,-284.79]], [[-20,-278.79,9,11],[24,-288.79,9,11],[-30,-68,10,15]], [[-52,205,13,22]], [-0.012,0.018]);
+addHole('PRICKLY TURN', 4, 0, [[10,198.06],[8,67.34],[-6,-63.38],[-12,-198.06]], [[-34,-192.06,9,11],[10,-202.06,9,11],[30,-48,10,15]], [], [0.012,0.018]);
+addHole('SALT RIVER CUT', 5, 0, [[-6,256.42],[-2,87.18],[2,-82.06],[6,-256.42]], [[-16,-250.42000000000002,9,11],[28,-260.42,9,11],[-30,-62,10,15]], [[58,0,9,200]], [-0.012,0.018]);
+addHole('CACTUS WREN', 3, 0, [[-4,91.85],[-2,31.23],[2,-29.39],[6,-91.85]], [[-16,-85.85,9,11],[28,-95.85,9,11]], [[-40,0,10,85]], [0.012,0.018]);
+addHole('RED MOUNTAIN', 4, 0, [[-12,181.26],[-8,61.63],[6,-58.0],[18,-181.26]], [[-4,-175.26,9,11],[40,-185.26,9,11],[-30,-44,10,15]], [], [-0.012,0.018]);
+addHole('MESQUITE LANE', 4, 0, [[6,177.7],[-4,60.42],[-6,-56.87],[0,-177.7]], [[-22,-171.7,9,11],[22,-181.7,9,11],[30,-43,10,15]], [], [0.012,0.018]);
+addHole('DOUBLE DIP', 3, 0, [[-6,97.22],[-6,33.06],[0,-31.11],[6,-97.22]], [[-16,-91.22,9,11],[28,-101.22,9,11]], [[48,-39,22,48],[48,62,22,28]], [-0.012,0.018]);
+addHole('BUTTE\'S EDGE', 4, 0, [[-14,194.01],[-4,65.97],[8,-62.08],[6,-194.01]], [[-16,-188.01,9,11],[28,-198.01,9,11],[30,-47,10,15]], [[-55,-182,25,34],[54,-78,18,55],[58,109,32,28]], [0.012,0.018]);
+addHole('CART PATH ONLY', 5, 0, [[-8,257.38],[-2,87.51],[4,-82.36],[8,-257.38]], [[-14,-251.38,9,11],[30,-261.38,9,11],[-30,-62,10,15]], [], [-0.012,0.018]);
+addHole('DO NOT SWIM', 3, 0, [[12,84.35],[4,28.68],[-4,-26.99],[-8,-84.35]], [[-30,-78.35,9,11],[14,-88.35,9,11]], [[0,0,55,22]], [0.012,0.018]);
+addHole('WASH TRAP', 4, 0, [[0,200.92],[6,68.31],[4,-64.29],[2,-200.92]], [[-20,-194.92,9,11],[24,-204.92,9,11],[-30,-48,10,15]], [[44,145,28,40]], [-0.012,0.018]);
+addHole('SHORT FUSE', 3, 0, [[-10,107.53],[-4,36.56],[4,-34.41],[10,-107.53]], [[-12,-101.53,9,11],[32,-111.53,9,11]], [], [0.012,0.018]);
+addHole('SUN CORRIDOR', 4, 0, [[0,179.4],[2,61.0],[-4,-57.41],[-2,-179.4]], [[-24,-173.4,9,11],[20,-183.4,9,11],[-30,-43,10,15]], [], [-0.012,0.018]);
+addHole('TWO SPRINGS', 5, 0, [[-6,264.25],[-10,89.84],[2,-84.56],[6,-264.25]], [[-16,-258.25,9,11],[28,-268.25,9,11],[30,-63,10,15]], [[48,-159,17,50],[-48,-95,14,45]], [0.012,0.018]);
+addHole('HOOK & SLICE', 4, 0, [[20,215.77],[42,73.36],[14,-69.05],[-32,-215.77]], [[-54,-209.77,9,11],[-10,-219.77,9,11],[-30,-52,10,15]], [[-18,181,20,32]], [-0.012,0.018]);
+addHole('PENALTY BOX', 4, 0, [[2,170.33],[4,57.91],[-2,-54.51],[4,-170.33]], [[-18,-164.33,9,11],[26,-174.33,9,11],[30,-41,10,15]], [[-48,68,24,45]], [0.012,0.018]);
+addHole('PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]], [[-14,-211.88,9,11],[30,-221.88,9,11],[-30,-52,10,15]], [], [-0.012,0.018]);
     const KMAC_INDICES = COURSES.slice(KMAC_START).map((c, i) => { c.level = true; return KMAC_START + i; });
 
 
@@ -4055,7 +4055,7 @@ addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]]
     // TV BROADCAST + STINGER ENGINE
     // =========================================================================
     const BROADCAST_KEY = 'turboTurfBroadcast_v2';
-    const BROADCAST_TONES = ['AUGUSTA', 'IRISH_DAVE', 'TIN_CUP', 'PLAYGROUND', 'NATURAL_TEST'];
+    const BROADCAST_TONES = ['AUGUSTA', 'IRISH_DAVE', 'TIN_CUP', 'PLAYGROUND', 'NATURAL_TEST', 'NATURAL_TEST_2'];
 
     const broadcastCfg = (() => {
       const def = { enabled: true, tone: 'AUGUSTA', voiceFallback: true, captionsEnabled: true, voiceBooth: '', voiceColor: '', chat: 2, chatDefault: 2 };
@@ -8010,6 +8010,177 @@ addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]]
       };
     }
 
+
+    // ---- NATURAL TEST-2: relaxed Sunday broadcast, paired conversational exchanges ----
+    // Format: [openingSpeaker, openingLine, replySpeaker, replyLine, optionalSituationPredicate]
+    // Keep templates grounded in the game's existing telemetry and validated by lineFits/clubFits/terrainFits.
+    {
+      const B = 'BOOTH', C = 'COLOR';
+      const ahead = m => m.tot <= -3, chasing = m => m.tot >= 2 && m.tot < 6;
+      const deepTrouble = m => m.tot >= 6, bounceBack = m => m.prev > 0;
+      const comingOffBirdie = m => m.prev < 0, wet = m => m.wet;
+      const threePutts = m => m.putts >= 3;
+
+      const tee = [
+        [B, "{holeName}, par {par}. A fresh page.", C, "Let's try not to write on it with a penalty stroke."],
+        [B, "They've got {dist} yards to the flag at {holeName}.", C, "Plenty of room to make a decision. Not always a good sign."],
+        [C, "What's the first thought here?", B, "Find the fairway. The clever stuff can wait."],
+        [B, "A little breeze, {windShort}.", C, "Enough to respect. Not enough to blame at dinner."],
+        [B, "Still {total} coming to this tee.", C, "A number, not a forecast. Let's see what the next swing says."],
+        [B, "They've been playing from in front at {total}.", C, "Then don't hand the course an invitation.", ahead],
+        [B, "A chance to settle things after the last hole.", C, "One good decision. That's all this tee is asking for.", bounceBack],
+        [C, "I like a quiet start to a hole.", B, "You and I have very different definitions of quiet."],
+        [B, "The card says par {par}. The course says prove it.", C, "The course has been saying that all afternoon."],
+        [B, "A look down {holeName}.", C, "Pick a target, make a committed swing, and leave the heroics for the stories."]
+      ];
+      const tee3 = [
+        [B, "Par three, {dist} yards. Club in hand.", C, "This is a distance-control test wearing a pretty view."],
+        [B, "A short one at {holeName}.", C, "Short on the card. It can still be long in the memory."],
+        [C, "What do you want here?", B, "A comfortable number and the middle of the green."],
+        [B, "{windShort} on this tee.", C, "That flag may be moving more than the target deserves."],
+        [B, "They've chosen {club}.", C, "Now trust the number. Don't steer it halfway there."]
+      ];
+      const bomb = [
+        [B, "That was a confident strike.", C, "And a useful one. The next shot just got simpler."],
+        [B, "{dist} yards on that one.", C, "Good contact, good result. No need to improve the story."],
+        [C, "That's the swing they were looking for.", B, "A little evidence that it was in there all along."],
+        [B, "They've moved this hole along nicely.", C, "Now comes the discipline. Don't spend the gain twice."],
+        [B, "A proper drive.", C, "The kind that makes the walk to the ball feel shorter."]
+      ];
+      const green = [
+        [B, "On the putting surface at {holeName}.", C, "That's the first job. Now leave yourself a sensible second."],
+        [B, "A look from {remFt} feet.", C, "Make the read, pick the pace. The hole doesn't need a speech."],
+        [C, "That's a useful place to be.", B, "Especially after the way this hole started."],
+        [B, "Middle of the green, plenty of options.", C, "And not one of them needs to be spectacular."],
+        [B, "A chance to keep the round moving at {total}.", C, "Good decisions have a way of adding up."]
+      ];
+      const stiff = [
+        [B, "That's inside a very good look.", C, "Lovely control. They gave the ball a job and it did it."],
+        [B, "A beautiful approach to {holeName}.", C, "No drama, no guessing. Just a very good golf shot."],
+        [C, "That deserves a proper look.", B, "Agreed. We'll let the picture do the talking."],
+        [B, "They've given themselves a real chance.", C, "And that's how you turn a decent hole into a good one."],
+        [B, "That is quality from there.", C, "The sort of shot you remember when the next one gets awkward."]
+      ];
+      const sand = [
+        [B, "That's found the bunker.", C, "First priority is getting out. We can discuss artistry after."],
+        [B, "A sandy lie at {holeName}.", C, "Check the lie before choosing the ambition. The sand gets a vote."],
+        [C, "Not the place they wanted.", B, "No, but it's a golf shot now. One decision at a time."],
+        [B, "They'll have to work from the trap.", C, "A clean strike and a sensible landing spot would do nicely."],
+        [B, "Bunker trouble.", C, "We've all stood over that one and suddenly forgotten how sand works."]
+      ];
+      const rough = [
+        [B, "That's in the rough.", C, "The next question is how much grass is between the ball and daylight."],
+        [B, "A thick lie here.", C, "Take the percentage play. The highlight reel can wait."],
+        [C, "Can they still get there?", B, "Maybe. But the better question is whether they should."],
+        [B, "They've missed the short grass at {holeName}.", C, "Get it back in play. A boring recovery is a beautiful thing."],
+        [B, "Not a clean lie.", C, "This is where a little restraint can save two swings."]
+      ];
+      const water = [
+        [B, "Oh, that's found the water.", C, "That's a costly one. Take the drop, reset, and play the next shot."],
+        [B, "Wet at {holeName}.", C, "The ball's gone. Don't let the next decision follow it."],
+        [C, "That's a tough break.", B, "A tough result, certainly. The response matters now."],
+        [B, "A penalty to deal with.", C, "No need to turn one mistake into a collection."],
+        [B, "Water has entered the scorecard.", C, "And the pond has acquired another golf ball. It never pays green fees."]
+      ];
+      const ob = [
+        [B, "That's out of bounds.", C, "A hard reset. Take the penalty and make the next swing a fresh one."],
+        [B, "Past the boundary at {holeName}.", C, "The course has drawn a very firm line there."],
+        [C, "That one is gone.", B, "Yes. No point chasing it. Let's get the procedure right."],
+        [B, "A costly miss.", C, "It happens. The important part is not trying to win it all back at once."]
+      ];
+      const lip = [
+        [B, "It catches the edge and stays out.", C, "That was close enough to make the walk feel longer."],
+        [B, "Just wouldn't fall.", C, "A good roll. The cup had other plans."],
+        [C, "I thought that had a chance.", B, "So did everyone watching it slow down."],
+        [B, "Around the rim and out.", C, "The hole was generous with the suspense, not the result."]
+      ];
+      const short = [
+        [B, "That finishes short.", C, "The line was there. The pace never quite arrived."],
+        [B, "Didn't quite make it to the cup.", C, "A little more pace next time. Not a lot more."],
+        [C, "They left it out in front.", B, "At least the next one is a clear decision."],
+        [B, "A cautious roll.", C, "Cautious is fine. Just needs to travel a little farther."]
+      ];
+      const wild = [
+        [B, "That got away from them.", C, "No need to diagnose the whole swing. Find a simple thought for the next one."],
+        [B, "Well off the intended line.", C, "The target was over there. The ball had a different appointment."],
+        [C, "A miss they won't enjoy.", B, "No, but there's still a next shot. That's the useful part."],
+        [B, "The timing wasn't quite there.", C, "Get balanced, take a breath, and start again."]
+      ];
+      const power = [
+        [B, "{power} percent of the tank.", C, "Ambition is welcome. Let's see if the landing area agrees."],
+        [B, "They've gone after that one.", C, "You can admire the commitment and still question the plan."],
+        [C, "That was a full send.", B, "A phrase that usually comes with a second conversation."],
+        [B, "A lot of speed through impact.", C, "Now let's hope the direction came along for the ride."]
+      ];
+      const approach = [
+        [B, "{dist} yards left, with {club}.", C, "A good number. Choose the safe part of the green and make it count."],
+        [B, "This is the scoring shot at {holeName}.", C, "Only if they keep it simple. The flag isn't going anywhere."],
+        [C, "How aggressive would you be?", B, "Aggressive with the commitment, conservative with the target."],
+        [B, "A chance to get this close.", C, "Good contact first. The result can introduce itself after."],
+        [B, "They've got a decision with {club}.", C, "Trust the yardage, not the last shot's emotion."]
+      ];
+      const longputt = [
+        [B, "{remFt} feet for the first putt.", C, "This is about pace. Give the hole a chance, but respect the distance."],
+        [B, "A long look across the green.", C, "Two putts is a very good outcome from here."],
+        [C, "How do you read this one?", B, "Start with the big slope. Then let the smaller details in."],
+        [B, "A lag putt coming up.", C, "Get it into the comfortable circle. That's the assignment."]
+      ];
+      const recovery = [
+        [B, "That's a useful escape.", C, "They resisted the miracle shot and got the ball back in play."],
+        [B, "A good recovery at {holeName}.", C, "Sometimes the best shot is the one that puts the next shot back on schedule."],
+        [C, "That could have been worse.", B, "Much worse. A little patience has paid off."],
+        [B, "They've found a way forward.", C, "Now leave the trouble behind. Literally and mentally."]
+      ];
+      const finish = [
+        [B, "A hole-in-one at {holeName}!", C, "That's a moment for the rest of the day. What a shot."],
+        [B, "An eagle. Two under on the hole.", C, "A serious gain. The card looks different now."],
+        [B, "Birdie at {holeName}. They're {total}.", C, "Good work. That's how a round starts to take shape."],
+        [B, "Par for the hole.", C, "Solid golf. You don't have to win every hole to play a good round."],
+        [B, "Bogey at {holeName}.", C, "Not ideal, but it's one hole. The next tee is a clean start."],
+        [B, "That's {strokes} on the card.", C, "A difficult hole. Put a line under it and move on."],
+        [B, "Birdie after a rough hole last time.", C, "That's a proper response. They didn't carry the last mistake forward.", bounceBack],
+        [B, "They keep finding chances at {total}.", C, "The scoring is starting to look deliberate.", ahead],
+        [B, "They're having to work for it at {total}.", C, "Stay patient. A round can turn with one sensible stretch.", chasing],
+        [B, "It's been a demanding day at {total}.", C, "No need to solve the whole round on this hole.", deepTrouble],
+        [B, "They've made birdie after the water.", C, "That's a tidy bit of damage control.", wet],
+        [B, "Three putts after that approach.", C, "That's the frustrating part. The hard work was already done.", threePutts]
+      ];
+      const putt = [
+        [B, "A putt with a chance.", C, "Good pace. Let the slope do what it's going to do."],
+        [B, "That one tracks past.", C, "A decent read. Mind the one coming back."],
+        [C, "They gave it a run.", B, "And now they have a short conversation with the next putt."],
+        [B, "A little movement at the cup.", C, "The green has made its opinion known."]
+      ];
+      const misc = [
+        [B, "They're taking the mulligan.", C, "A fresh start, with the paperwork conveniently omitted."],
+        [B, "A safe shot and back in play.", C, "Sometimes that's the whole plan. And a good plan it is."],
+        [C, "Nothing flashy there.", B, "No, just useful. Useful wins a lot of Sundays."]
+      ];
+
+      COPY_BANK.NATURAL_TEST_2 = {
+        tee, tee_par45: tee, tee_par3: tee3,
+        bomb, green, stiff, sand, rough, water, ob, lip, short, wild,
+        power, approach, longputt, recovery,
+        ace: finish, eagle: finish, birdie: finish, par: finish, bogey: finish, blowup: finish,
+        putt, mulligan: misc, safe: misc, wild_safe: misc,
+        tree_hit: [
+          [B, "That has caught a branch.", C, "The trees are part of the course. They don't need to help quite that much."],
+          [B, "A deflection off the timber.", C, "The route changed. The recovery plan has to change with it."],
+          [C, "Wood on the way through.", B, "Not the kind of contact they were after."]
+        ],
+        club_overkill: [
+          [B, "{club} from {dist} yards. That's a lot of club.", C, "Maybe they fancy the view from the next fairway."],
+          [C, "That's an ambitious selection.", B, "Let's see whether the number or the optimism wins."],
+          [B, "A big stick for this distance.", C, "Sometimes the best adjustment is simply one less club."]
+        ],
+        club_underpowered: [
+          [B, "{club} from {dist} yards looks light.", C, "The swing can be perfect and the arithmetic still won't work."],
+          [C, "They may need more club.", B, "A little extra loft is lovely. A little extra distance would help."],
+          [B, "That's asking a lot of {club}.", C, "The ball has heard the request. It can't promise anything."]
+        ]
+      };
+    }
+
     function naturalMoment(event, ctx) {
       const rp = getRoundPos(), holed = ['ace','eagle','birdie','par','bogey','blowup'].includes(event);
       const par = i => COURSES[state.activeHoleIndices[i]]?.par || 4;
@@ -8267,6 +8438,7 @@ addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]]
         u.pitch = playground ? (speaker === 'COLOR' ? 0.93 : 1.08) : arcade ? (speaker === 'COLOR' ? 1.12 : 0.98) : dry ? (speaker === 'COLOR' ? 0.91 : 1.02) : (speaker === 'COLOR' ? 0.86 : 0.96);
         if (broadcastCfg.tone === 'IRISH_DAVE') { u.rate = speaker === 'COLOR' ? 1.02 : 0.96; u.pitch = speaker === 'COLOR' ? 0.92 : 1.02; }
         if (broadcastCfg.tone === 'NATURAL_TEST') { u.rate = speaker === 'COLOR' ? 1.0 : 1.04; u.pitch = speaker === 'COLOR' ? 0.9 : 1.02; }
+        if (broadcastCfg.tone === 'NATURAL_TEST_2') { u.rate = speaker === 'COLOR' ? 0.98 : 1.01; u.pitch = speaker === 'COLOR' ? 0.94 : 1.0; }
         if (broadcastCfg.tone === 'TIN_CUP') { u.rate = speaker === 'COLOR' ? 1.05 : 0.98; u.pitch = speaker === 'COLOR' ? 0.9 : 1.0; }
         u.volume = Math.max(0, Math.min(1, Number(lobbyPrefs.voiceVolume) / 100));
         const voice = getBroadcastVoice(speaker);
@@ -8729,6 +8901,7 @@ addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]]
       broadcastState.shotNo = (broadcastState.shotNo || 0) + 1;
       broadcastState.prevHitTree = !!state.shotHitTree;
       state.shotHitTree = false;
+      state.lastShotPenalty = null;
       broadcastState.fromLie = state.lie;
       broadcastState.wild = false;
       if (state.lie === 'TEE') broadcastState.teeLie = null;
@@ -9263,6 +9436,7 @@ addHole('18. PARKING LOT', 4, 0, [[-6,217.88],[-2,74.08],[4,-69.72],[8,-217.88]]
 
     function handleHazardPenalty(title, sub, colorHex, isWater) {
       sfx.stopFlightSound();
+      state.lastShotPenalty = isWater ? 'WATER' : 'OB';
       if (isWater) {
         sfx.playSplash();
         spawnBurst(new THREE.Vector3(state.ballPos.x, CONFIG.WORLD.WATER_LEVEL + 0.2, state.ballPos.z), colorHex, 26, 9);
@@ -10681,37 +10855,167 @@ function nextTurn(){
  else{const S=getMatchSituation();showCallout('YOUR SHOT',S.line||S.tags[0]||`STROKE ${state.stroke}`);}
 }
 function aiShot(){
- const t=T,h=COURSES[state.holeIndex],club=CONFIG.CLUBS[state.clubIndex],from=state.ballPos.clone();
- let tg=club.isPutter?h.pin:getTargetAimPoint(h,dist(from));
- const C0=cfg(),S=getMatchSituation('p'),d0=dist(from),safe=!club.isPutter&&S.protect&&(C0.pro||Math.random()<.5);
+ const t=T,h=COURSES[state.holeIndex],from=state.ballPos.clone(),C0=cfg(),S=getMatchSituation('p'),d0=dist(from);
+ const wind0=state.windSpeed,originalClub=state.clubIndex,originalPhase=state.phase;
+ const memory=t.aiMemory||(t.aiMemory={failed:[],lastPlan:null,penalties:0});
+ if(memory.penaltyHole!==state.holeIndex){memory.penalties=0;memory.penaltyHole=state.holeIndex;}
+ const recoveryShot=['SAND','ROUGH'].includes(state.lie)||!!state.shotHitTree||memory.penalties>0;
  t.note='';
- if(!club.isPutter&&d0<=210){
-  const c=h.spine[h.spine.length-1],w=h.waterZones.find(w=>Math.hypot((h.pin.x-w.x)/(w.rx+12),(h.pin.z-w.z)/(w.rz+12))<1);
-  let x=h.pin.x,z=h.pin.z;
-  if(!S.chase&&(safe||(C0.pro&&w))){x=(x+c.x)/2;z=(z+c.z)/2;if(w){const l=Math.hypot(x-w.x,z-w.z)||1;x+=(x-w.x)/l*6;z+=(z-w.z)/l*6}}
-  tg={x,z};
-  if(safe)showCallout(P2.name.toUpperCase(),'PLAYING SAFE TO THE FAT PART OF THE GREEN');
-  else if(S.chase)showCallout(P2.name.toUpperCase(),'FIRING AT THE FLAG');
+ const wrapYaw=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const lineYaw=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
+ const targetBase=getTargetAimPoint(h,d0);
+ const putter=CONFIG.CLUBS.findIndex(c=>c.isPutter);
+ const isPutting=state.lie==='GREEN'||(d0<24&&CONFIG.CLUBS[originalClub]?.isPutter);
+ const targetOptions=[];
+ if(isPutting&&putter>=0) targetOptions.push({club:putter,target:h.pin,kind:'putt'});
+ else {
+   const spine=h.spine||[];
+   targetOptions.push({club:originalClub,target:targetBase,kind:'direct'});
+   if(d0>95&&spine.length>1){
+     const closestIdx=spine.reduce((best,p,i)=>Math.hypot(p.x-from.x,p.z-from.z)<Math.hypot(spine[best].x-from.x,spine[best].z-from.z)?i:best,0);
+     const waypoint=spine[Math.min(spine.length-1,closestIdx+1)];
+     if(Math.hypot(waypoint.x-from.x,waypoint.z-from.z)>8) targetOptions.push({club:originalClub,target:waypoint,kind:'layup'});
+   }
+   if(recoveryShot&&spine.length>1){
+     const exits=[];
+     for(let i=0;i<spine.length-1;i++){
+       const a=spine[i],b=spine[i+1];
+       for(let step=1;step<=5;step++){
+         const f=step/5,p={x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f};
+         const surface=getTerrainData(p.x,p.z,state.holeIndex).surface;
+         const toPin=Math.hypot(h.pin.x-p.x,h.pin.z-p.z);
+         if(['FAIRWAY','GREEN'].includes(surface)&&Math.hypot(p.x-from.x,p.z-from.z)>7&&toPin<d0-5)
+           exits.push({p,d:Math.hypot(p.x-from.x,p.z-from.z),toPin});
+       }
+     }
+     exits.sort((a,b)=>a.d-b.d||a.toPin-b.toPin);
+     exits.slice(0,2).forEach(({p})=>targetOptions.push({club:originalClub,target:p,kind:'recovery'}));
+   }
  }
- const wind0=state.windSpeed;state.windSpeed=wind0*C0.wind;
- state.phase='AIMING';
- let yaw=Math.atan2(from.x-tg.x,from.z-tg.z),best={s:1e9,p:.6};
- const tryP=p=>{const r=simulateShot(state.clubIndex,yaw,p),sf=getTerrainData(r.end.x,r.end.z,state.holeIndex).surface,s=Math.hypot(r.end.x-tg.x,r.end.z-tg.z)+(r.penalty?500:0)+((C0.pro||safe)&&!S.chase&&(sf==='BUNKER'||sf==='ROUGH')?15:0);if(s<best.s)best={s,p,r}};
- for(let p=.08;p<=1.09;p+=.1)tryP(p);
- for(const d of[.05,.025,.012]){const c=best.p;tryP(c-d);tryP(c+d)}
- if(best.r&&!best.r.penalty){const e=best.r.end;let d=Math.atan2(from.x-e.x,from.z-e.z)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)<.3)yaw-=d;}
+ const failed=memory.failed.filter(x=>x.hole===state.holeIndex&&x.stroke>=state.stroke-5);
+ const candidates=[];
+ const hazardAt=p=>{
+   const td=getTerrainData(p.x,p.z,state.holeIndex);
+   return td.surface==='WATER'||td.surface==='OB'||td.surface==='OUT';
+ };
+ const pathRisk=r=>{
+   let water=false,ob=false,trees=false,bunker=false,rough=false;
+   const path=r.path||[from,r.end];
+   for(let i=0;i<path.length;i++){
+     const p=path[i],td=getTerrainData(p.x,p.z,state.holeIndex);
+     if(td.surface==='WATER'&&p.y<=CONFIG.WORLD.WATER_LEVEL+CONFIG.WORLD.BALL_RADIUS+1.5) water=true;
+     if(td.surface==='OB') ob=true;
+     if(Math.abs(p.x)>135||Math.abs(p.z)>280)ob=true;
+     if(td.surface==='SAND'||td.surface==='BUNKER')bunker=true;
+     if(td.surface==='ROUGH')rough=true;
+     if(i){
+       const a=path[i-1],b=p;
+       if((h.trees||[]).some(z=>segmentEllipseHit(a,b,{x:z.x,z:z.z,rx:4.8*(z.s||1),rz:4.8*(z.s||1)},.5))) trees=true;
+     }
+   }
+   if(r.penalty&&!water&&!ob) ob=true;
+   return {water,ob,trees,bunker,rough,unsafe:water||ob};
+ };
+ const landingSpreadRisk=end=>{
+   const yards=Math.hypot(end.x-from.x,end.z-from.z);
+   const radius=Math.min(12,Math.max(2,yards*(C0.pro?.025:.04)));
+   let hazards=0;
+   for(let i=0;i<8;i++){
+     const a=i*Math.PI/4,p={x:end.x+Math.cos(a)*radius,z:end.z+Math.sin(a)*radius};
+     const surface=getTerrainData(p.x,p.z,state.holeIndex).surface;
+     if(surface==='WATER'||surface==='OB') hazards++;
+   }
+   return hazards;
+ };
+ const memoryCost=(r,yaw,clubIndex)=>{
+   let cost=0;
+   for(const f of failed){
+     const near=Math.hypot(r.end.x-f.end.x,r.end.z-f.end.z);
+     const sameAngle=Math.abs(wrapYaw(yaw-f.yaw));
+     if(near<22&&sameAngle<.20) cost+=f.severity>=2?95:48;
+     else if(sameAngle<.12&&near<38) cost+=18;
+     if(f.club===clubIndex&&sameAngle<.10&&near<30) cost+=12;
+   }
+   return cost;
+ };
  state.windSpeed=wind0;
- const putt=club.isPutter,tense=S.m<=-2?C0.tense:S.m>=2?.9:1,k=tense*(putt&&C0.pro&&d0<=4?.4:1);
- let power=best.p*(1+gauss()*(putt?C0.puttPace*.5:C0.pace)*k),off=gauss()*(putt?C0.putt*.4:C0.yaw)*k;
- if(putt&&d0>8)power*=C0.pro?.98:1;
+ state.phase='AIMING';
+ try {
+   for(const opt of targetOptions){
+     const club=CONFIG.CLUBS[opt.club]; if(!club) continue;
+     const baseYaw=lineYaw(from,opt.target);
+     const yawOffsets=opt.kind==='putt'?[0,-.025,.025]:[0,-.10,.10,-.20,.20];
+     const powers=opt.kind==='putt'?[.22,.38,.54,.70,.86,1]:[.28,.43,.58,.73,.88,1.03];
+     for(const offYaw of yawOffsets){
+       const yaw=wrapYaw(baseYaw+offYaw);
+       for(const p of powers){
+         const r=simulateShot(opt.club,yaw,p),risk=pathRisk(r);
+         const dispersionRisk=landingSpreadRisk(r.end);
+         const endDist=Math.hypot(r.end.x-opt.target.x,r.end.z-opt.target.z);
+         const pinDist=Math.hypot(r.end.x-h.pin.x,r.end.z-h.pin.z);
+         const endSurface=getTerrainData(r.end.x,r.end.z,state.holeIndex).surface;
+         let score=endDist+(opt.kind==='layup'?Math.max(0,pinDist-65)*.12:0);
+         if(risk.water) score+=1800;
+         if(risk.ob) score+=2200;
+         if(risk.trees) score+=85;
+         if(risk.bunker) score+=(C0.pro||S.protect?32:15);
+         if(risk.rough) score+=(C0.pro||S.protect?20:8);
+         if(endSurface==='WATER'||endSurface==='OB') score+=1800;
+         if(dispersionRisk) score+=(C0.pro?90:65)+dispersionRisk*18;
+         if(recoveryShot){
+           if(endSurface==='FAIRWAY'||endSurface==='GREEN') score-=28;
+           if(endSurface==='SAND') score+=125;
+           if(endSurface==='ROUGH') score+=48;
+           if(risk.unsafe&&memory.penalties>0) score+=Math.min(220,memory.penalties*55);
+         }
+         if(!risk.unsafe&&opt.kind==='direct'&&endSurface==='GREEN') score-=8;
+         score+=memoryCost(r,yaw,opt.club);
+         // Preserve distinct skill profiles: Pro explores more alternatives and penalizes danger harder;
+         // Amateur retains more variance and accepts a modestly riskier line when chasing.
+         if(!C0.pro&&S.chase&&opt.kind==='direct') score-=Math.max(0,35-endDist)*.12;
+         if(!C0.pro) score+=(Math.random()-.5)*2.5;
+         candidates.push({score,p,yaw,r,risk,club:opt.club,kind:opt.kind,target:opt.target});
+       }
+     }
+   }
+ } finally { state.windSpeed=wind0; state.clubIndex=originalClub; state.phase=originalPhase; }
+ candidates.sort((a,b)=>a.score-b.score);
+ // First preference: a completely dry, non-OB shot. If all simulated options are unsafe,
+ // select the candidate with the smallest penalty exposure, but force a materially different layup angle.
+ let best=candidates.find(c=>!c.risk.unsafe);
+ if(!best) best=candidates.slice().sort((a,b)=>(Number(a.risk.water)+Number(a.risk.ob))-(Number(b.risk.water)+Number(b.risk.ob))||a.score-b.score)[0];
+ if(!best){best={club:originalClub,p:.48,yaw:lineYaw(from,targetBase),r:null,risk:{unsafe:false},kind:'emergency',target:targetBase};}
+ // Remember recent failed corridors; this prevents the AI from retrying the same losing geometry.
+ if(best.r){
+   const prev=memory.lastPlan;
+   if(prev&&prev.hole===state.holeIndex&&prev.stroke===state.stroke-1&&prev.failed){
+     const same=Math.hypot(best.r.end.x-prev.end.x,best.r.end.z-prev.end.z)<18&&Math.abs(wrapYaw(best.yaw-prev.yaw))<.16;
+     if(same){
+       const alt=candidates.filter(c=>!c.risk.unsafe&&Math.abs(wrapYaw(c.yaw-best.yaw))>.18&&c.score<best.score+65)
+         .sort((a,b)=>a.score-b.score)[0];
+       if(alt) best=alt;
+     }
+   }
+ }
+ state.clubIndex=best.club;
+ const club=CONFIG.CLUBS[best.club],putt=club.isPutter;
+ const tense=S.m<=-2?C0.tense:S.m>=2?.9:1,k=tense*(putt&&C0.pro&&d0<=4?.4:1);
+ let power=best.p*(1+gauss()*(putt?C0.puttPace*.5:C0.pace)*k);
+ let off=gauss()*(putt?C0.putt*.4:C0.yaw)*k;
+ if(putt&&d0>8) power*=C0.pro?.98:1;
+ // Small execution error remains, but is reduced when the chosen route is already a recovery shot.
  if(!putt&&state.stroke===1&&Math.random()<C0.push){const v=Math.random()<.5?-1:1;off+=v*.065;t.note=v>0?'PULLED IT':'PUSHED IT';}
- if(!putt&&(state.lie==='ROUGH'||state.lie==='BUNKER')&&Math.random()<C0.chunk){power*=.62;t.note='CHUNKED IT';}
+ const chunkChance=recoveryShot&&memory.penalties>=2?C0.chunk*.65:C0.chunk;
+ if(!putt&&(state.lie==='ROUGH'||state.lie==='SAND')&&Math.random()<chunkChance){power*=.62;t.note='CHUNKED IT';}
  if(putt&&d0>7)t.lag=1;else t.lag=0;
- power=Math.max(.05,power);
- state.aimYaw=yaw+off;state.phase='SWINGING';
+ power=Math.max(.05,Math.min(CONFIG.SWING.MAX_POWER_PCT/100,power));
+ state.aimYaw=best.yaw+off;state.phase='SWINGING';
+ memory.lastPlan={hole:state.holeIndex,stroke:state.stroke,yaw:best.yaw,club:best.club,end:best.r?{x:best.r.end.x,z:best.r.end.z}:{x:from.x,z:from.z},failed:false,kind:best.kind};
+ if(best.kind==='layup') showCallout(P2.name.toUpperCase(),'LAYING UP TO A SAFER NUMBER');
+ else if(best.kind==='recovery') showCallout(P2.name.toUpperCase(),'PLAYING OUT TO A SAFER LIE');
+ else if(best.risk.unsafe) showCallout(P2.name.toUpperCase(),'TAKING THE LEAST-RISK RECOVERY LINE');
  const t0=performance.now(),B=CONFIG.SWING.BACKSWING_100_PX,DZ=CONFIG.SWING.DEADZONE_PX;
  const depth=Math.min(1.1,power)*B,pct=Math.round(Math.min(1.1,power)*100);
- // Invert the player's strike maths: the aim error becomes the sideways miss at impact.
  const miss=-off*100/CONFIG.SWING.AIM_OFFSET_SCALE;
  const strikeX=Math.max(-70,Math.min(70,Math.abs(miss)<.5?miss:miss+Math.sign(miss)*DZ))*playerHandSign();
  const back=t.fast?400:800,down=t.fast?180:320,trace={startX:0,startY:0,samples:[{x:0,y:0}]};
@@ -10725,6 +11029,7 @@ function aiShot(){
   if(d<1)return requestAnimationFrame(coil);
   swingReadout.textContent=`${t.note||P2.name.toUpperCase()} (${pct}%)`;swingInstruction.textContent='Ball in flight...';
   swingTracker.maxPullPx=0;state.shotStartPos.copy(from);state.lastSafePos.copy(from);state.lastDry.copy(from);
+  state.lastShotPenalty=null;state.shotHitTree=false;
   state.firstBouncePos=null;state.slow=0;state.shotTimer=0;state.lipped=false;state.landed=false;state.shotLie=state.lie;
   state.ballVel.copy(launchVelocity(club,state.aimYaw,power,state.lie));
   state.ballSpin={backspin:shotBackspin(club,state.lie)*Math.min(1,power),sidespin:club.isPutter?0:shotSidespin(state.lie)*power};
@@ -10734,6 +11039,20 @@ function aiShot(){
 const cheer=()=>galleryCheerUntil=performance.now()*.001+3.2;
 function shotEnded(){
  const t=T,s=t[t.who],name=t.who==='p'?P2.name.toUpperCase():'YOU';
+ if(t.who==='p'&&t.aiMemory&&t.aiMemory.lastPlan){
+   const m=t.aiMemory.lastPlan,bad=!!state.lastShotPenalty;
+   const treeHit=!!state.shotHitTree;
+   const farMiss=!bad&&Math.hypot(state.ballPos.x-m.end.x,state.ballPos.z-m.end.z)>34;
+   m.failed=!!(bad||treeHit||farMiss);
+   if(m.failed){
+     t.aiMemory.failed.push({hole:m.hole,stroke:m.stroke,yaw:m.yaw,club:m.club,end:{x:m.end.x,z:m.end.z},severity:bad?2:1});
+     if(t.aiMemory.failed.length>12)t.aiMemory.failed.shift();
+     if(bad)t.aiMemory.penalties=(t.aiMemory.penalties||0)+1;
+   }
+   if(!bad&&(state.lie==='FAIRWAY'||state.lie==='GREEN'))t.aiMemory.penalties=0;
+   state.lastShotPenalty=null;
+ }
+
  store();lock(true);
  if(!s.done){const ft=Math.round(dist(state.ballPos)*3);
   if(state.lie==='GREEN'&&ft<=10)cheer();
