@@ -581,7 +581,7 @@
 
 
     #shot-row { width:100%; grid-column:1 / -1; flex:0 0 100%; display:flex; gap:6px; margin-bottom:8px; }
-    #shot-row.off { visibility:hidden; }
+    #shot-row.off { display:none; }
     .shot-btn { flex:1; min-height:38px; padding:3px 4px; border-radius:8px; background:#1e293b; border:2px solid #38bdf8; color:#e0f2fe; font:700 12px 'Chakra Petch',sans-serif; text-transform:uppercase; cursor:pointer; white-space:pre-line; line-height:1.2; }
     .shot-btn.on { border-color:#facc15; color:#facc15; }
     .arcade-btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
@@ -10709,12 +10709,21 @@ function aiShot(){
  if(putt&&d0>7)t.lag=1;else t.lag=0;
  power=Math.max(.05,power);
  state.aimYaw=yaw+off;state.phase='SWINGING';
- const t0=performance.now();
+ const t0=performance.now(),B=CONFIG.SWING.BACKSWING_100_PX,DZ=CONFIG.SWING.DEADZONE_PX;
+ const depth=Math.min(1.1,power)*B,pct=Math.round(Math.min(1.1,power)*100);
+ // Invert the player's strike maths: the aim error becomes the sideways miss at impact.
+ const miss=-off*100/CONFIG.SWING.AIM_OFFSET_SCALE;
+ const strikeX=Math.max(-70,Math.min(70,Math.abs(miss)<.5?miss:miss+Math.sign(miss)*DZ))*playerHandSign();
+ const back=t.fast?400:800,down=t.fast?180:320,trace={startX:0,startY:0,samples:[{x:0,y:0}]};
+ swingTracker.lastResult=trace;swingInstruction.textContent=`${P2.name} is swinging...`;
  (function coil(){
   if(T!==t||!on())return;
-  const q=Math.min(1,(performance.now()-t0)/(t.fast?400:800));
-  swingTracker.maxPullPx=q*Math.min(1,power)*CONFIG.SWING.BACKSWING_100_PX;
-  if(q<1)return requestAnimationFrame(coil);
+  const e=performance.now()-t0,q=Math.min(1,e/back),d=Math.max(0,Math.min(1,(e-back)/down));
+  swingTracker.maxPullPx=q*Math.min(1,power)*B;
+  trace.samples.push(e<back?{x:0,y:depth*q}:{x:strikeX*d,y:depth*(1-d)});
+  swingReadout.textContent=`${P2.name.toUpperCase()} ${e<back?Math.round(pct*q):pct}%`;
+  if(d<1)return requestAnimationFrame(coil);
+  swingReadout.textContent=`${t.note||P2.name.toUpperCase()} (${pct}%)`;swingInstruction.textContent='Ball in flight...';
   swingTracker.maxPullPx=0;state.shotStartPos.copy(from);state.lastSafePos.copy(from);state.lastDry.copy(from);
   state.firstBouncePos=null;state.slow=0;state.shotTimer=0;state.lipped=false;state.landed=false;state.shotLie=state.lie;
   state.ballVel.copy(launchVelocity(club,state.aimYaw,power,state.lie));
